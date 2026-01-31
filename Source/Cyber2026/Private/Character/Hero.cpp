@@ -9,6 +9,8 @@
 #include "Weapon/Weapon.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "TimerManager.h"
+#include "Component/HealthComponent.h"
+#include "Subsystem/DelegatesSubsystem.h"
 
 AHero::AHero()
 {
@@ -64,6 +66,11 @@ void AHero::BeginPlay()
 {
 	Super::BeginPlay();
 	
+	if (HealthComponent)
+	{
+		HealthComponent->OnHealthChanged.AddDynamic(this, &AHero::HandleHealthChanged);
+	}
+
 	if (StarterWeaponClass)
 	{
 		FActorSpawnParameters SpawnParams;
@@ -115,6 +122,12 @@ void AHero::Tick(float DeltaTime)
 			CurrentSP = MaxSP;
 		}
 	}
+
+	// Broadcast SP update
+	if (UDelegatesSubsystem* DelegatesSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>())
+	{
+		DelegatesSubsystem->CurrentSPDelegate.Broadcast(GetSPPercent());
+	}
 }
 
 void AHero::Fire()
@@ -122,7 +135,7 @@ void AHero::Fire()
 	if (bHasFiredThisBeat) return;
 
 	// 只要在判定窗口内（Early 或 Late），点下瞬发开火
-	if (CurrentTapTime >= TapTime - DelayTime || CurrentTapTime <= DelayTime + TapTime)
+	if (CurrentTapTime >= TapTime - DelayTime || CurrentTapTime <= DelayTime)
 	{
 		bHasFiredThisBeat = true; // 消耗本轮节拍开火权
 		ExecuteFire(); // 瞬间开枪
@@ -168,3 +181,18 @@ void AHero::ExecuteFire()
 		CurrentWeapon->Fire(CurrentFireDamage);
 	}
 }
+
+void AHero::HandleHealthChanged(float CurrentHealth)
+{
+	if (UDelegatesSubsystem* DelegatesSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>())
+	{
+		// Assuming MaxHealth is 100 or getting it from component for percentage
+		float MaxHP = 100.0f; 
+		if (HealthComponent) MaxHP = HealthComponent->GetMaxHealth();
+		
+		DelegatesSubsystem->CurrentHealthDelegate.Broadcast(CurrentHealth / MaxHP);
+	}
+}
+
+
+

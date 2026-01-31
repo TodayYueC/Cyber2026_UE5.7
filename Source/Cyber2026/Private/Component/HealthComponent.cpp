@@ -2,7 +2,6 @@
 
 
 #include "Component/HealthComponent.h"
-#include "Subsystem/DelegatesSubsystem.h"
 #include "Engine/GameInstance.h"
 
 // Sets default values for this component's properties
@@ -27,7 +26,8 @@ void UHealthComponent::BeginPlay()
 void UHealthComponent::SetCurrentHealth(float NewHealth)
 {
 	CurrentHealth = FMath::Clamp(NewHealth, 0.0f, MaxHealth);
-	GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>()->CurrentHealthDelegate.ExecuteIfBound(CurrentHealth);
+	
+	OnHealthChanged.Broadcast(CurrentHealth);
 }
 
 void UHealthComponent::TakeDamage(float DamageAmount)
@@ -37,7 +37,7 @@ void UHealthComponent::TakeDamage(float DamageAmount)
 	{
 		CurrentHealth = 0.0f;
 	}
-	GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>()->CurrentHealthDelegate.ExecuteIfBound(CurrentHealth);
+	OnHealthChanged.Broadcast(CurrentHealth);
 }
 
 
