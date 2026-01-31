@@ -28,7 +28,7 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	
-	UPROPERTY(EDitDefaultsOnly, Category = "Weapon")
+	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
 	TSubclassOf<class AWeapon> StarterWeaponClass;
 
 	UPROPERTY()
