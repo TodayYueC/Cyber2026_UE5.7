@@ -49,6 +49,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "UI")
 	TSubclassOf<UUserWidget> PauseWidgetClass;
 
+	UPROPERTY(EditAnywhere, Category = "UI")
+	TSubclassOf<UUserWidget> FightHudClass;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
@@ -72,6 +75,9 @@ private:
 
 	UPROPERTY()
 	UUserWidget* PauseWidgetInstance;
+
+	UPROPERTY()
+	UUserWidget* FightHudInstance;
 
 	bool bIsPaused;
 };
