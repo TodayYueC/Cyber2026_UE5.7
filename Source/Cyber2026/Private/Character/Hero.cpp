@@ -8,10 +8,13 @@
 #include "Components/StaticMeshComponent.h"
 #include "Weapon/Weapon.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "TimerManager.h"
 
 AHero::AHero()
 {
 	CurrentFireDamage = FireDamage;
+	
+	GetCharacterMovement()->MaxWalkSpeed = 300.0f;
 	
 	PrimaryActorTick.bCanEverTick = true;
 	//摄像机与弹簧臂
@@ -23,6 +26,7 @@ AHero::AHero()
 	Camera->SetRelativeLocation(FVector::ZeroVector);
 	SpringArm->TargetArmLength = 180.0f;
 	SpringArm->SocketOffset = FVector(0.0f, 65.0f, 60.0f);
+	SpringArm->bDoCollisionTest = false;
 	
 	// 旋转逻辑
 	SpringArm->bUsePawnControlRotation = true;
@@ -41,7 +45,19 @@ AHero::AHero()
 	GetMesh()->SetRelativeLocation(FVector(0.0f, 0.0f, -88.0f));
 
 	// 设置角色旋转速率
-	GetCharacterMovement()->RotationRate = FRotator(0.0f, 540.0f, 0.0f);
+	// GetCharacterMovement()->RotationRate = FRotator(0.0f, 540.0f, 0.0f);
+
+	TapTime = 1.0f;
+	DelayTime = 0.25f;
+	CurrentTapTime = 0.0f;
+	
+	bMask = true;
+	
+	MaxSP = 100.0f;
+	CurrentSP = MaxSP;
+	bIsSprinting = false;
+
+	bHasFiredThisBeat = false;
 }
 
 void AHero::BeginPlay()
@@ -65,11 +81,89 @@ void AHero::BeginPlay()
 void AHero::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	
+	float OldTapTime = CurrentTapTime;
+	CurrentTapTime += DeltaTime;
+	
+	if (CurrentTapTime >= TapTime)
+	{
+		CurrentTapTime -= TapTime;
+	}
+
+	// 在周期的中点（反拍）重置开火权，防止一个判定窗口内双连发
+	float ResetPoint = TapTime * 0.5f;
+	if (OldTapTime < ResetPoint && CurrentTapTime >= ResetPoint)
+	{
+		bHasFiredThisBeat = false;
+	}
+
+	// 体力消耗
+	if (bIsSprinting)
+	{
+		CurrentSP -= SprintConsumptionRate * DeltaTime;
+		if (CurrentSP <= 0.0f)
+		{
+			CurrentSP = 0.0f;
+			StopSprint();
+		}
+	}
+	else
+	{
+		CurrentSP += SPRegenRate * DeltaTime;
+		if (CurrentSP >= MaxSP)
+		{
+			CurrentSP = MaxSP;
+		}
+	}
 }
 
 void AHero::Fire()
 {
-	if (CurrentFireDamage)
+	if (bHasFiredThisBeat) return;
+
+	// 只要在判定窗口内（Early 或 Late），点下瞬发开火
+	if (CurrentTapTime >= TapTime - DelayTime || CurrentTapTime <= DelayTime + TapTime)
+	{
+		bHasFiredThisBeat = true; // 消耗本轮节拍开火权
+		ExecuteFire(); // 瞬间开枪
+	}
+	else
+	{
+		// MISS: 节奏不对
+		UE_LOG(LogTemp, Log, TEXT("MISS! Incorrect Rhythm. CurrentTime: %f"), CurrentTapTime);
+		// 这里可以添加哑火音效或视觉提示
+	}
+}
+
+void AHero::ChangebMask()
+{
+	bMask = !bMask;
+	//UE_LOG(LogTemp, Warning, TEXT("ChangebMask called! New bMask value: %s"), bMask ? TEXT("True") : TEXT("False"));
+}
+
+void AHero::SetMaxSpeed(float NewSpeed)
+{
+	GetCharacterMovement()->MaxWalkSpeed = NewSpeed;
+}
+
+void AHero::StartSprint()
+{
+	if (CurrentSP > MaxSP / 2.0f)
+	{
+		bIsSprinting = true;
+		SetMaxSpeed(600.0f);
+	}
+}
+
+void AHero::StopSprint()
+{
+	bIsSprinting = false;
+	SetMaxSpeed(300.0f);
+}
+
+void AHero::ExecuteFire()
+{
+	if (CurrentWeapon)
 	{
 		CurrentWeapon->Fire(CurrentFireDamage);
 	}

@@ -7,6 +7,7 @@
 #include "DelegatesSubsystem.generated.h"
 
 DECLARE_DYNAMIC_DELEGATE_OneParam(FHealthDelegate,float,Health);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVisibleChangeDelegate,bool,bVisible);
 
 /**
  * 
@@ -17,6 +18,9 @@ class CYBER2026_API UDelegatesSubsystem : public UGameInstanceSubsystem
 	GENERATED_BODY()
 	
 public:
+	
 	FHealthDelegate CurrentHealthDelegate;
 	
+	UPROPERTY(BlueprintAssignable, Category = "Events")
+	FVisibleChangeDelegate VisibleChangeDelegate;
 };

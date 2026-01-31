@@ -21,9 +21,25 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Camera", meta = (AllowPrivateAccess = "true"))
 	class UCameraComponent* Camera;
 	
+
 public:
 	// Sets default values for this character's properties
 	AHero();
+	
+	UPROPERTY(EditDefaultsOnly,Category = time)	
+	float TapTime;
+	
+	UPROPERTY(EditDefaultsOnly,Category = time)
+	float DelayTime;
+	
+	float CurrentTapTime;
+	
+	
+	UPROPERTY(BlueprintReadOnly, Category = "Mask")
+	bool bMask = true;
+	
+	UFUNCTION(BlueprintCallable, BlueprintPure,Category = "Mask")
+	FORCEINLINE bool GetMask ()  { return bMask; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -34,12 +50,44 @@ protected:
 	UPROPERTY()
 	AWeapon* CurrentWeapon;
 	
-	UPROPERTY(EditDefaultsOnly)
+	UPROPERTY(EditDefaultsOnly, Category = "Damage")
 	float FireDamage = 20.0f;
 	
 	float CurrentFireDamage;
+	
+	UPROPERTY(EditDefaultsOnly, Category = "SP")
+	float MaxSP;  
+	
+	UPROPERTY(BlueprintReadOnly, Category = "SP")
+	float CurrentSP;
+
+	UPROPERTY(EditDefaultsOnly, Category = "SP")
+	float SprintConsumptionRate = 16.67f; // 100 / 6
+
+	UPROPERTY(EditDefaultsOnly, Category = "SP")
+	float SPRegenRate = 10.0f;
+
+	bool bIsSprinting;
+
 public:	
 	virtual void Tick(float DeltaTime) override;
 	
 	void Fire();
+	
+	void ChangebMask();
+	
+	void SetMaxSpeed(float NewSpeed);
+
+	void StartSprint();
+	void StopSprint();
+
+	UFUNCTION(BlueprintPure, Category = "SP")
+	float GetSPPercent() const { return CurrentSP / MaxSP; }
+
+private:
+	void ExecuteFire();
+
+	FTimerHandle FireTimerHandle;
+
+	bool bHasFiredThisBeat;
 };

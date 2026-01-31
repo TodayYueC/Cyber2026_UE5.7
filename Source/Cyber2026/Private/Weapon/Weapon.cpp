@@ -5,6 +5,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "DrawDebugHelpers.h"
+#include "Engine/Engine.h"
+#include "Character/EnemyCharacter.h"
 
 // Sets default values
 AWeapon::AWeapon()
@@ -32,13 +34,14 @@ void AWeapon::Tick(float DeltaTime)
 
 void AWeapon::Fire(float DamageAmount)
 {
-	// 1. 播放开火音效（取消）
+	// 1. 调试
+	GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Yellow, TEXT("Weapon Fired!"));
 	
 	// 2. 播放枪口特效 (假设 Socket 名称为 MuzzleFlashSocket)
-	// if (MuzzleFlash)
-	// {
-	// 	UGameplayStatics::SpawnEmitterAttached(MuzzleFlash, WeaponMesh, TEXT("MuzzleFlashSocket"));
-	// }
+	 if (MuzzleFlash)
+	 {
+	 	UGameplayStatics::SpawnEmitterAttached(MuzzleFlash, WeaponMesh, TEXT("MuzzleFlashSocket"));
+	 }
 
 	// 3. 从屏幕中心进行射线检测
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -63,28 +66,38 @@ void AWeapon::Fire(float DamageAmount)
 
 		if (bHit)
 		{
-			// 5. 播放击中音效
-			if (HitSound)
-			{
-				UGameplayStatics::PlaySoundAtLocation(this, HitSound, HitResult.Location);
-			}
-
-			// 6. 播放击中位置特效
-			if (ImpactEffect)
-			{
-				UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), ImpactEffect, HitResult.Location, HitResult.ImpactNormal.Rotation());
-			}
-
-			// 7. 造成伤害
 			AActor* HitActor = HitResult.GetActor();
-			if (HitActor)
+			bool bIsEnemy = HitActor && HitActor->IsA(AEnemyCharacter::StaticClass());
+
+			if (bIsEnemy)
 			{
+				// 5. 播放击中音效
+				if (HitSound)
+				{
+					UGameplayStatics::PlaySoundAtLocation(this, HitSound, HitResult.Location);
+				}
+
+				// 6. 播放击中位置特效
+				if (ImpactEffect)
+				{
+					UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), ImpactEffect, HitResult.Location, HitResult.ImpactNormal.Rotation());
+				}
+
+				// 7. 造成伤害
 				UGameplayStatics::ApplyDamage(HitActor, DamageAmount, PC, this, nullptr);
+			}
+			else
+			{
+				// 8. 播放未击中音效 (击中了非怪物物体)
+				if (MissSound)
+				{
+					UGameplayStatics::PlaySoundAtLocation(this, MissSound, HitResult.Location);
+				}
 			}
 		}
 		else
 		{
-			// 8. 播放未击中音效
+			// 8. 播放未击中音效 (完全没击中任何东西)
 			if (MissSound)
 			{
 				UGameplayStatics::PlaySoundAtLocation(this, MissSound, TraceEnd);
@@ -92,4 +105,3 @@ void AWeapon::Fire(float DamageAmount)
 		}
 	}
 }
-
