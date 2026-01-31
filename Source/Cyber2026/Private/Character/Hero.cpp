@@ -18,7 +18,7 @@ AHero::AHero()
 	// 设置摄像机位置
 	Camera->SetRelativeLocation(FVector::ZeroVector);
 	SpringArm->TargetArmLength = 180.0f;
-	SpringArm->SocketOffset = FVector(0.0f, 65.0f, 60.0f);
+	SpringArm->SocketOffset = FVector(0.0f, 65.0f, 30.0f);
 	
 	// 旋转逻辑
 	SpringArm->bUsePawnControlRotation = true;
