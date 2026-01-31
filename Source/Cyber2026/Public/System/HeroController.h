@@ -1,0 +1,41 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/PlayerController.h"
+#include "InputActionValue.h"
+
+#include "HeroController.generated.h"
+
+class UInputAction;
+class UInputMappingContext;
+
+/**
+ * 
+ */
+UCLASS()
+class CYBER2026_API AHeroController : public APlayerController
+{
+	GENERATED_BODY()
+public:
+	// 输入映射上下文，用于定义按键映射
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputMappingContext* HeroIMC;
+	// 移动输入动作
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputAction* HeroMove;
+	// 视角输入动作
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputAction* HeroLook;
+	// 开火输入动作
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputAction* HeroFire;
+	
+protected:
+	virtual void BeginPlay() override;
+	virtual void SetupInputComponent() override;
+	
+	void Move(const FInputActionValue& Value);
+	void Look(const FInputActionValue& Value);
+};
