@@ -39,5 +39,7 @@ public:
 	UPROPERTY(BlueprintReadWrite,Category="EnemyState")
 	float EnemyHP = 100.f;
 	
+	UPROPERTY()
+	class AEnemyController* EnemyController;
 	
 };
