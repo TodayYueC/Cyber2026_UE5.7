@@ -21,14 +21,16 @@ AHero::AHero()
 	SpringArm->SocketOffset = FVector(0.0f, 65.0f, 60.0f);
 	
 	// 旋转逻辑
-	SpringArm->bUsePawnControlRotation = false;
+	SpringArm->bUsePawnControlRotation = true;
 	Camera->bUsePawnControlRotation = false;
-	// 禁用角色自身随控制器旋转（Yaw, Pitch, Roll），让角色独立于视角朝向
+
 	bUseControllerRotationYaw = true;
 	bUseControllerRotationPitch = false;
 	bUseControllerRotationRoll = false;
+
+
 	// 朝向移动方向
-	GetCharacterMovement()->bOrientRotationToMovement = true;
+	GetCharacterMovement()->bOrientRotationToMovement = false;
 	
 	// 调整骨骼网格体的相对旋转和位置，使其与胶囊体对齐
 	GetMesh()->SetRelativeRotation(FRotator(0.0f, -90.0f, 0.0f));
