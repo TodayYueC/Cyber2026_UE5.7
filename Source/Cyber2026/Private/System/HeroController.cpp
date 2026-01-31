@@ -48,6 +48,11 @@ void AHeroController::SetupInputComponent()
 		{
 			EI->BindAction(HeroChange, ETriggerEvent::Started, this, &AHeroController::Change);
 		}
+		if (HeroRun)
+		{
+			EI->BindAction(HeroRun, ETriggerEvent::Started, this, &AHeroController::Run);
+			EI->BindAction(HeroRun, ETriggerEvent::Completed, this, &AHeroController::StopRun);
+		}
 	}
 }
 
@@ -88,4 +93,14 @@ void AHeroController::Change()
 	
 	GetPawn<AHero>()->ChangebMask();
 	GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>()->VisibleChangeDelegate.Broadcast(GetPawn<AHero>()->GetMask());
+}
+
+void AHeroController::Run()
+{
+	GetPawn<AHero>()->StartSprint();
+}
+
+void AHeroController::StopRun()
+{
+	GetPawn<AHero>()->StopSprint();
 }

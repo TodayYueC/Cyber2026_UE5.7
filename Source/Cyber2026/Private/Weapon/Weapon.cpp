@@ -6,6 +6,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
+#include "Character/EnemyCharacter.h"
 
 // Sets default values
 AWeapon::AWeapon()
@@ -65,28 +66,38 @@ void AWeapon::Fire(float DamageAmount)
 
 		if (bHit)
 		{
-			// 5. 播放击中音效
-			if (HitSound)
-			{
-				UGameplayStatics::PlaySoundAtLocation(this, HitSound, HitResult.Location);
-			}
-
-			// 6. 播放击中位置特效
-			if (ImpactEffect)
-			{
-				UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), ImpactEffect, HitResult.Location, HitResult.ImpactNormal.Rotation());
-			}
-
-			// 7. 造成伤害
 			AActor* HitActor = HitResult.GetActor();
-			if (HitActor)
+			bool bIsEnemy = HitActor && HitActor->IsA(AEnemyCharacter::StaticClass());
+
+			if (bIsEnemy)
 			{
+				// 5. 播放击中音效
+				if (HitSound)
+				{
+					UGameplayStatics::PlaySoundAtLocation(this, HitSound, HitResult.Location);
+				}
+
+				// 6. 播放击中位置特效
+				if (ImpactEffect)
+				{
+					UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), ImpactEffect, HitResult.Location, HitResult.ImpactNormal.Rotation());
+				}
+
+				// 7. 造成伤害
 				UGameplayStatics::ApplyDamage(HitActor, DamageAmount, PC, this, nullptr);
+			}
+			else
+			{
+				// 8. 播放未击中音效 (击中了非怪物物体)
+				if (MissSound)
+				{
+					UGameplayStatics::PlaySoundAtLocation(this, MissSound, HitResult.Location);
+				}
 			}
 		}
 		else
 		{
-			// 8. 播放未击中音效
+			// 8. 播放未击中音效 (完全没击中任何东西)
 			if (MissSound)
 			{
 				UGameplayStatics::PlaySoundAtLocation(this, MissSound, TraceEnd);
@@ -94,4 +105,3 @@ void AWeapon::Fire(float DamageAmount)
 		}
 	}
 }
-

@@ -35,6 +35,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Input")
 	UInputAction* HeroChange;
 	
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputAction* HeroRun;
+	
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
@@ -43,4 +46,6 @@ protected:
 	void Look(const FInputActionValue& Value);
 	void Fire();
 	void Change();
+	void Run();
+	void StopRun();
 };

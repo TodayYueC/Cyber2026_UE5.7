@@ -14,6 +14,8 @@ AHero::AHero()
 {
 	CurrentFireDamage = FireDamage;
 	
+	GetCharacterMovement()->MaxWalkSpeed = 300.0f;
+	
 	PrimaryActorTick.bCanEverTick = true;
 	//摄像机与弹簧臂
 	SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
@@ -50,6 +52,12 @@ AHero::AHero()
 	CurrentTapTime = 0.0f;
 	
 	bMask = true;
+	
+	MaxSP = 100.0f;
+	CurrentSP = MaxSP;
+	bIsSprinting = false;
+
+	bHasFiredThisBeat = false;
 }
 
 void AHero::BeginPlay()
@@ -73,31 +81,57 @@ void AHero::BeginPlay()
 void AHero::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	
+	float OldTapTime = CurrentTapTime;
 	CurrentTapTime += DeltaTime;
 	
 	if (CurrentTapTime >= TapTime)
 	{
-		CurrentTapTime = 0.0f;
+		CurrentTapTime -= TapTime;
+	}
+
+	// 在周期的中点（反拍）重置开火权，防止一个判定窗口内双连发
+	float ResetPoint = TapTime * 0.5f;
+	if (OldTapTime < ResetPoint && CurrentTapTime >= ResetPoint)
+	{
+		bHasFiredThisBeat = false;
+	}
+
+	// 体力消耗
+	if (bIsSprinting)
+	{
+		CurrentSP -= SprintConsumptionRate * DeltaTime;
+		if (CurrentSP <= 0.0f)
+		{
+			CurrentSP = 0.0f;
+			StopSprint();
+		}
+	}
+	else
+	{
+		CurrentSP += SPRegenRate * DeltaTime;
+		if (CurrentSP >= MaxSP)
+		{
+			CurrentSP = MaxSP;
+		}
 	}
 }
 
 void AHero::Fire()
 {
-	if (CurrentTapTime >= TapTime - DelayTime)
+	if (bHasFiredThisBeat) return;
+
+	// 只要在判定窗口内（Early 或 Late），点下瞬发开火
+	if (CurrentTapTime >= TapTime - DelayTime || CurrentTapTime <= DelayTime + TapTime)
 	{
-		float WaitTime = TapTime - CurrentTapTime;
-		if (WaitTime > 0.0f)
-		{
-			if (!GetWorldTimerManager().IsTimerActive(FireTimerHandle))
-			{
-				GetWorldTimerManager().SetTimer(FireTimerHandle, this, &AHero::ExecuteFire, WaitTime, false);
-			}
-		}
-		else
-		{
-			GetWorldTimerManager().ClearTimer(FireTimerHandle);
-			ExecuteFire();
-		}
+		bHasFiredThisBeat = true; // 消耗本轮节拍开火权
+		ExecuteFire(); // 瞬间开枪
+	}
+	else
+	{
+		// MISS: 节奏不对
+		UE_LOG(LogTemp, Log, TEXT("MISS! Incorrect Rhythm. CurrentTime: %f"), CurrentTapTime);
+		// 这里可以添加哑火音效或视觉提示
 	}
 }
 
@@ -107,11 +141,30 @@ void AHero::ChangebMask()
 	//UE_LOG(LogTemp, Warning, TEXT("ChangebMask called! New bMask value: %s"), bMask ? TEXT("True") : TEXT("False"));
 }
 
+void AHero::SetMaxSpeed(float NewSpeed)
+{
+	GetCharacterMovement()->MaxWalkSpeed = NewSpeed;
+}
+
+void AHero::StartSprint()
+{
+	if (CurrentSP > MaxSP / 2.0f)
+	{
+		bIsSprinting = true;
+		SetMaxSpeed(600.0f);
+	}
+}
+
+void AHero::StopSprint()
+{
+	bIsSprinting = false;
+	SetMaxSpeed(300.0f);
+}
+
 void AHero::ExecuteFire()
 {
 	if (CurrentWeapon)
 	{
 		CurrentWeapon->Fire(CurrentFireDamage);
 	}
-	CurrentTapTime = 0.0f;
 }
