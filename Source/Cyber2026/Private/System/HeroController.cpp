@@ -177,6 +177,15 @@ void AHeroController::StartGame()
 		MainWidgetInstance->RemoveFromParent();
 	}
 
+	if (FightHudClass && !FightHudInstance)
+	{
+		FightHudInstance = CreateWidget<UUserWidget>(this, FightHudClass);
+		if (FightHudInstance)
+		{
+			FightHudInstance->AddToViewport();
+		}
+	}
+
 	SetPause(false);
 	bShowMouseCursor = false;
 	FInputModeGameOnly InputMode;
