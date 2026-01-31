@@ -24,6 +24,14 @@ private:
 public:
 	// Sets default values for this character's properties
 	AHero();
+	
+	UPROPERTY(EditDefaultsOnly,Category = time)	
+	float TapTime;
+	
+	UPROPERTY(EditDefaultsOnly,Category = time)
+	float DelayTime;
+	
+	float CurrentTapTime;
 
 protected:
 	virtual void BeginPlay() override;
@@ -34,7 +42,7 @@ protected:
 	UPROPERTY()
 	AWeapon* CurrentWeapon;
 	
-	UPROPERTY(EditDefaultsOnly)
+	UPROPERTY(EditDefaultsOnly, Category = "Damage")
 	float FireDamage = 20.0f;
 	
 	float CurrentFireDamage;
@@ -42,4 +50,9 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	
 	void Fire();
+
+private:
+	void ExecuteFire();
+
+	FTimerHandle FireTimerHandle;
 };

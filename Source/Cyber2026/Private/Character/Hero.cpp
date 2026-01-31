@@ -8,6 +8,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Weapon/Weapon.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "TimerManager.h"
 
 AHero::AHero()
 {
@@ -41,7 +42,11 @@ AHero::AHero()
 	GetMesh()->SetRelativeLocation(FVector(0.0f, 0.0f, -88.0f));
 
 	// 设置角色旋转速率
-	GetCharacterMovement()->RotationRate = FRotator(0.0f, 540.0f, 0.0f);
+	// GetCharacterMovement()->RotationRate = FRotator(0.0f, 540.0f, 0.0f);
+
+	TapTime = 1.0f;
+	DelayTime = 0.25f;
+	CurrentTapTime = 0.0f;
 }
 
 void AHero::BeginPlay()
@@ -65,12 +70,39 @@ void AHero::BeginPlay()
 void AHero::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	CurrentTapTime += DeltaTime;
+	
+	if (CurrentTapTime >= TapTime)
+	{
+		CurrentTapTime = 0.0f;
+	}
 }
 
 void AHero::Fire()
 {
-	if (CurrentFireDamage)
+	if (CurrentTapTime >= TapTime - DelayTime)
+	{
+		float WaitTime = TapTime - CurrentTapTime;
+		if (WaitTime > 0.0f)
+		{
+			if (!GetWorldTimerManager().IsTimerActive(FireTimerHandle))
+			{
+				GetWorldTimerManager().SetTimer(FireTimerHandle, this, &AHero::ExecuteFire, WaitTime, false);
+			}
+		}
+		else
+		{
+			GetWorldTimerManager().ClearTimer(FireTimerHandle);
+			ExecuteFire();
+		}
+	}
+}
+
+void AHero::ExecuteFire()
+{
+	if (CurrentWeapon)
 	{
 		CurrentWeapon->Fire(CurrentFireDamage);
 	}
+	CurrentTapTime = 0.0f;
 }

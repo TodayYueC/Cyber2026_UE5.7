@@ -5,6 +5,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "DrawDebugHelpers.h"
+#include "Engine/Engine.h"
 
 // Sets default values
 AWeapon::AWeapon()
@@ -32,13 +33,14 @@ void AWeapon::Tick(float DeltaTime)
 
 void AWeapon::Fire(float DamageAmount)
 {
-	// 1. 播放开火音效（取消）
+	// 1. 调试
+	GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Yellow, TEXT("Weapon Fired!"));
 	
 	// 2. 播放枪口特效 (假设 Socket 名称为 MuzzleFlashSocket)
-	// if (MuzzleFlash)
-	// {
-	// 	UGameplayStatics::SpawnEmitterAttached(MuzzleFlash, WeaponMesh, TEXT("MuzzleFlashSocket"));
-	// }
+	 if (MuzzleFlash)
+	 {
+	 	UGameplayStatics::SpawnEmitterAttached(MuzzleFlash, WeaponMesh, TEXT("MuzzleFlashSocket"));
+	 }
 
 	// 3. 从屏幕中心进行射线检测
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
