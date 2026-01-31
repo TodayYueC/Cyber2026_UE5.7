@@ -8,7 +8,7 @@
 
 DECLARE_DYNAMIC_DELEGATE_OneParam(FHealthDelegate,float,Health);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FVisibleChangeDelegate,bool,bVisible);
-
+DECLARE_DYNAMIC_DELEGATE_OneParam(FSPDelegate,float,SP);
 /**
  * 
  */
