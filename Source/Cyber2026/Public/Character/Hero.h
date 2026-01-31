@@ -21,6 +21,7 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Camera", meta = (AllowPrivateAccess = "true"))
 	class UCameraComponent* Camera;
 	
+	bool bMask;
 public:
 	// Sets default values for this character's properties
 	AHero();
@@ -32,6 +33,9 @@ public:
 	float DelayTime;
 	
 	float CurrentTapTime;
+	
+	UFUNCTION(BlueprintCallable, Category = "Mask")
+	FORCEINLINE bool GetMask ()  { return bMask; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -50,7 +54,10 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	
 	void Fire();
+	
+	void ChangebMask();
 
+	
 private:
 	void ExecuteFire();
 

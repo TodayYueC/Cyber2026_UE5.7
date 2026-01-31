@@ -85,5 +85,7 @@ void AHeroController::Fire()
 
 void AHeroController::Change()
 {
-	GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>()->VisibleChangeDelegate.Broadcast();
+	
+	GetPawn<AHero>()->ChangebMask();
+	GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>()->VisibleChangeDelegate.Broadcast(GetPawn<AHero>()->GetMask());
 }

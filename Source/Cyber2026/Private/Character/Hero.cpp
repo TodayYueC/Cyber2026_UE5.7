@@ -24,6 +24,7 @@ AHero::AHero()
 	Camera->SetRelativeLocation(FVector::ZeroVector);
 	SpringArm->TargetArmLength = 180.0f;
 	SpringArm->SocketOffset = FVector(0.0f, 65.0f, 60.0f);
+	SpringArm->bDoCollisionTest = false;
 	
 	// 旋转逻辑
 	SpringArm->bUsePawnControlRotation = true;
@@ -47,6 +48,8 @@ AHero::AHero()
 	TapTime = 1.0f;
 	DelayTime = 0.25f;
 	CurrentTapTime = 0.0f;
+	
+	bMask = true;
 }
 
 void AHero::BeginPlay()
@@ -95,6 +98,18 @@ void AHero::Fire()
 			GetWorldTimerManager().ClearTimer(FireTimerHandle);
 			ExecuteFire();
 		}
+	}
+}
+
+void AHero::ChangebMask()
+{
+	if (bMask)
+	{
+		bMask = false;
+	}
+	else
+	{
+		bMask = true;
 	}
 }
 
