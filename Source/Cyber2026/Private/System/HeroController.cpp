@@ -6,6 +6,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/Character.h"
 #include "Character/Hero.h"
+#include "Subsystem/DelegatesSubsystem.h"
 
 void AHeroController::BeginPlay()
 {
@@ -43,6 +44,10 @@ void AHeroController::SetupInputComponent()
 		{
 			EI->BindAction(HeroFire, ETriggerEvent::Started, this, &AHeroController::Fire);
 		}
+		if (HeroChange)
+		{
+			EI->BindAction(HeroChange, ETriggerEvent::Started, this, &AHeroController::Change);
+		}
 	}
 }
 
@@ -76,4 +81,9 @@ void AHeroController::Look(const FInputActionValue& Value)
 void AHeroController::Fire()
 {
 	GetPawn<AHero>()->Fire();
+}
+
+void AHeroController::Change()
+{
+	GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>()->VisibleChangeDelegate.Broadcast();
 }
