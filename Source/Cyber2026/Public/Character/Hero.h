@@ -1,0 +1,34 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Character/CharacterBase.h"
+#include "Hero.generated.h"
+
+/**
+ * 
+ */
+UCLASS()
+class CYBER2026_API AHero : public ACharacterBase
+{
+	GENERATED_BODY()
+private:
+	// 弹簧臂组件，用于控制摄像机与角色的距离和碰撞
+	UPROPERTY(VisibleAnywhere, Category = "Camera", meta = (AllowPrivateAccess = "true"))
+	class USpringArmComponent* SpringArm;
+	// 摄像机组件，用于渲染画面
+	UPROPERTY(VisibleAnywhere, Category = "Camera", meta = (AllowPrivateAccess = "true"))
+	class UCameraComponent* Camera;
+	
+public:
+	// Sets default values for this character's properties
+	AHero();
+
+protected:
+	virtual void BeginPlay() override;
+
+
+public:	
+	virtual void Tick(float DeltaTime) override;
+};
