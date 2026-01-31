@@ -4,6 +4,7 @@
 #include "Character/EnemyCharacter.h"
 
 #include "Components/SphereComponent.h"
+#include "System/EnemyController.h"
 
 AEnemyCharacter::AEnemyCharacter()
 {
@@ -13,6 +14,7 @@ AEnemyCharacter::AEnemyCharacter()
 	// BirdCollision->SetupAttachment(RootComponent);
 	// 在角色类的构造函数中
 	
+	AIControllerClass = AEnemyController::StaticClass();
 }
 
 void AEnemyCharacter::BeginPlay()
