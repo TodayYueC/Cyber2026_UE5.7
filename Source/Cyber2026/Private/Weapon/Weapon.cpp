@@ -1,0 +1,95 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+
+#include "Weapon/Weapon.h"
+#include "Kismet/GameplayStatics.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "DrawDebugHelpers.h"
+
+// Sets default values
+AWeapon::AWeapon()
+{
+ 	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
+	PrimaryActorTick.bCanEverTick = true;
+
+	WeaponMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WeaponMesh"));
+	RootComponent = WeaponMesh;
+}
+
+// Called when the game starts or when spawned
+void AWeapon::BeginPlay()
+{
+	Super::BeginPlay();
+	
+}
+
+// Called every frame
+void AWeapon::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+}
+
+void AWeapon::Fire(float DamageAmount)
+{
+	// 1. 播放开火音效（取消）
+	
+	// 2. 播放枪口特效 (假设 Socket 名称为 MuzzleFlashSocket)
+	// if (MuzzleFlash)
+	// {
+	// 	UGameplayStatics::SpawnEmitterAttached(MuzzleFlash, WeaponMesh, TEXT("MuzzleFlashSocket"));
+	// }
+
+	// 3. 从屏幕中心进行射线检测
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (PC)
+	{
+		FVector CameraLoc;
+		FRotator CameraRot;
+		PC->GetPlayerViewPoint(CameraLoc, CameraRot);
+
+		FVector TraceStart = CameraLoc;
+		FVector TraceEnd = TraceStart + (CameraRot.Vector() * Range);
+
+		FHitResult HitResult;
+		FCollisionQueryParams Params;
+		Params.AddIgnoredActor(this);
+		Params.AddIgnoredActor(GetOwner());
+
+		bool bHit = GetWorld()->LineTraceSingleByChannel(HitResult, TraceStart, TraceEnd, ECC_Visibility, Params);
+
+		// 4. 绘制调试线
+		DrawDebugLine(GetWorld(), TraceStart, TraceEnd, bHit ? FColor::Green : FColor::Red, false, 1.0f, 0, 0.15f);
+
+		if (bHit)
+		{
+			// 5. 播放击中音效
+			if (HitSound)
+			{
+				UGameplayStatics::PlaySoundAtLocation(this, HitSound, HitResult.Location);
+			}
+
+			// 6. 播放击中位置特效
+			if (ImpactEffect)
+			{
+				UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), ImpactEffect, HitResult.Location, HitResult.ImpactNormal.Rotation());
+			}
+
+			// 7. 造成伤害
+			AActor* HitActor = HitResult.GetActor();
+			if (HitActor)
+			{
+				UGameplayStatics::ApplyDamage(HitActor, DamageAmount, PC, this, nullptr);
+			}
+		}
+		else
+		{
+			// 8. 播放未击中音效
+			if (MissSound)
+			{
+				UGameplayStatics::PlaySoundAtLocation(this, MissSound, TraceEnd);
+			}
+		}
+	}
+}
+

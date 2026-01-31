@@ -5,10 +5,14 @@
 
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Weapon/Weapon.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
 AHero::AHero()
 {
+	CurrentFireDamage = FireDamage;
+	
 	PrimaryActorTick.bCanEverTick = true;
 	//摄像机与弹簧臂
 	SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
@@ -27,7 +31,7 @@ AHero::AHero()
 	bUseControllerRotationYaw = true;
 	bUseControllerRotationPitch = false;
 	bUseControllerRotationRoll = false;
-
+	
 
 	// 朝向移动方向
 	GetCharacterMovement()->bOrientRotationToMovement = false;
@@ -43,9 +47,30 @@ AHero::AHero()
 void AHero::BeginPlay()
 {
 	Super::BeginPlay();
+	
+	if (StarterWeaponClass)
+	{
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.Owner = this;
+		SpawnParams.Instigator = GetInstigator();
+
+		CurrentWeapon = GetWorld()->SpawnActor<AWeapon>(StarterWeaponClass, SpawnParams);
+		if (CurrentWeapon)
+		{
+			CurrentWeapon->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("WeaponSocket"));
+		}
+	}
 }
 
 void AHero::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+}
+
+void AHero::Fire()
+{
+	if (CurrentFireDamage)
+	{
+		CurrentWeapon->Fire(CurrentFireDamage);
+	}
 }
