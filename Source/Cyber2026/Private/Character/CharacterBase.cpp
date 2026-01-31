@@ -58,4 +58,6 @@ void ACharacterBase::Death()
 	if (DeathSound){
 		UGameplayStatics::PlaySoundAtLocation(this,DeathSound, GetActorLocation());
 	}
+	
+	this->Destroy();
 }
