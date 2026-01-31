@@ -103,14 +103,8 @@ void AHero::Fire()
 
 void AHero::ChangebMask()
 {
-	if (bMask)
-	{
-		bMask = false;
-	}
-	else
-	{
-		bMask = true;
-	}
+	bMask = !bMask;
+	//UE_LOG(LogTemp, Warning, TEXT("ChangebMask called! New bMask value: %s"), bMask ? TEXT("True") : TEXT("False"));
 }
 
 void AHero::ExecuteFire()

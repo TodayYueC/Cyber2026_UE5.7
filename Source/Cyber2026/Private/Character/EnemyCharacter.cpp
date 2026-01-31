@@ -3,8 +3,10 @@
 
 #include "Character/EnemyCharacter.h"
 
-#include "Components/SphereComponent.h"
+#include "Character/Hero.h"
 #include "System/EnemyController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Subsystem/DelegatesSubsystem.h"
 
 AEnemyCharacter::AEnemyCharacter()
 {
@@ -20,6 +22,24 @@ AEnemyCharacter::AEnemyCharacter()
 void AEnemyCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	
+	if (UDelegatesSubsystem* DelegatesSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>())
+	{
+		DelegatesSubsystem->VisibleChangeDelegate.AddDynamic(this, &AEnemyCharacter::HandleVisibleChange);
+	}
+
+	// Initial check
+	if (AHero* PlayerHero = Cast<AHero>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
+	{
+		HandleVisibleChange(PlayerHero->bMask);
+	}
+}
+
+void AEnemyCharacter::HandleVisibleChange(bool bNewMaskState)
+{
+	// If bVisibleUnderMask matches bNewMaskState, show the enemy; otherwise hide it.
+	bool bShouldBeVisible = (bVisibleUnderMask == bNewMaskState);
+	SetActorHiddenInGame(!bShouldBeVisible);
 }
 
 void AEnemyCharacter::Tick(float DeltaTime)
