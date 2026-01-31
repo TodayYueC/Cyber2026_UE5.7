@@ -87,6 +87,9 @@ public:
 private:
 	void ExecuteFire();
 
+	UFUNCTION()
+	void HandleHealthChanged(float CurrentHealth);
+
 	FTimerHandle FireTimerHandle;
 
 	bool bHasFiredThisBeat;
