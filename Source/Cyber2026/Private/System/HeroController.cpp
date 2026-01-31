@@ -5,6 +5,7 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/Character.h"
+#include "Character/Hero.h"
 
 void AHeroController::BeginPlay()
 {
@@ -38,7 +39,10 @@ void AHeroController::SetupInputComponent()
 		{
 			EI->BindAction(HeroLook, ETriggerEvent::Triggered, this, &AHeroController::Look);
 		}
-		
+		if (HeroFire)
+		{
+			EI->BindAction(HeroFire, ETriggerEvent::Started, this, &AHeroController::Fire);
+		}
 	}
 }
 
@@ -67,4 +71,9 @@ void AHeroController::Look(const FInputActionValue& Value)
 		AddYawInput(MovementVector.X);
 		AddPitchInput(MovementVector.Y);
 	}
+}
+
+void AHeroController::Fire()
+{
+	GetPawn<AHero>()->Fire();
 }

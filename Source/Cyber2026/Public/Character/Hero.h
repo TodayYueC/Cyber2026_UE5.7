@@ -27,8 +27,19 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	
+	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
+	TSubclassOf<class AWeapon> StarterWeaponClass;
 
-
+	UPROPERTY()
+	AWeapon* CurrentWeapon;
+	
+	UPROPERTY(EditDefaultsOnly)
+	float FireDamage = 20.0f;
+	
+	float CurrentFireDamage;
 public:	
 	virtual void Tick(float DeltaTime) override;
+	
+	void Fire();
 };

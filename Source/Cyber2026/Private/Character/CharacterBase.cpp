@@ -3,6 +3,7 @@
 
 #include "Character/CharacterBase.h"
 #include "Component/HealthComponent.h"
+#include "Kismet/GameplayStatics.h"
 
 // Sets default values
 ACharacterBase::ACharacterBase()
@@ -34,3 +35,29 @@ void ACharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInputCompo
 
 }
 
+float ACharacterBase::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
+{
+	float ActualDamage = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
+	if (HealthComponent)
+	{
+		HealthComponent->TakeDamage(ActualDamage);
+	}
+	if (HealthComponent && HealthComponent->CurrentHealth <= 0.0f)
+	{
+		Death();
+	}
+	return ActualDamage;
+}
+
+void ACharacterBase::Death()
+{
+	if (DeathParticle)
+	{
+		UGameplayStatics::SpawnEmitterAtLocation(GetWorld(),DeathParticle, GetActorLocation(), GetActorRotation());
+	}
+	if (DeathSound){
+		UGameplayStatics::PlaySoundAtLocation(this,DeathSound, GetActorLocation());
+	}
+	
+	this->Destroy();
+}
