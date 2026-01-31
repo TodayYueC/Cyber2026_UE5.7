@@ -49,7 +49,7 @@ AHero::AHero()
 
 	TapTime = 1.0f;
 	DelayTime = 0.25f;
-	CurrentTapTime = 0.0f;
+	CurrentTapTime = DelayTime/2.0f;
 	
 	bMask = true;
 	

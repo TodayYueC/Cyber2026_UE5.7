@@ -10,6 +10,7 @@
 
 class UInputAction;
 class UInputMappingContext;
+class UUserWidget;
 
 /**
  * 
@@ -38,6 +39,16 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Input")
 	UInputAction* HeroRun;
 	
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputAction* HeroPause;
+	
+	// UI Classes
+	UPROPERTY(EditAnywhere, Category = "UI")
+	TSubclassOf<UUserWidget> MainWidgetClass;
+	
+	UPROPERTY(EditAnywhere, Category = "UI")
+	TSubclassOf<UUserWidget> PauseWidgetClass;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
@@ -48,4 +59,19 @@ protected:
 	void Change();
 	void Run();
 	void StopRun();
+	
+	void TogglePause();
+
+public:
+	UFUNCTION(BlueprintCallable, Category = "UI")
+	void StartGame();
+
+private:
+	UPROPERTY()
+	UUserWidget* MainWidgetInstance;
+
+	UPROPERTY()
+	UUserWidget* PauseWidgetInstance;
+
+	bool bIsPaused;
 };
