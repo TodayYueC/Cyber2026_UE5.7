@@ -14,8 +14,6 @@
 
 AHero::AHero()
 {
-	CurrentFireDamage = FireDamage;
-	
 	GetCharacterMovement()->MaxWalkSpeed = 300.0f;
 	
 	PrimaryActorTick.bCanEverTick = true;
@@ -60,6 +58,9 @@ AHero::AHero()
 	bIsSprinting = false;
 
 	bHasFiredThisBeat = false;
+
+	SequentialShotCount = 0;
+	ShotCountResetTime = 1.5f; 
 }
 
 void AHero::BeginPlay()
@@ -124,9 +125,12 @@ void AHero::Tick(float DeltaTime)
 	}
 
 	// Broadcast SP update
-	if (UDelegatesSubsystem* DelegatesSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>())
+	if (GetWorld() && GetWorld()->GetGameInstance())
 	{
-		DelegatesSubsystem->CurrentSPDelegate.Broadcast(GetSPPercent());
+		if (UDelegatesSubsystem* DelegatesSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>())
+		{
+			DelegatesSubsystem->CurrentSPDelegate.Broadcast(GetSPPercent());
+		}
 	}
 }
 
@@ -134,17 +138,39 @@ void AHero::Fire()
 {
 	if (bHasFiredThisBeat) return;
 
-	// 只要在判定窗口内（Early 或 Late），点下瞬发开火
-	if (CurrentTapTime >= TapTime - DelayTime || CurrentTapTime <= DelayTime)
+	// 只要在判定窗口内（Early 或 Late），点下确认开火
+	// Late window: [0, DelayTime]
+	// Early window: [TapTime - DelayTime, TapTime]
+	
+	if (CurrentTapTime <= DelayTime) // Late hit - fire now
 	{
-		bHasFiredThisBeat = true; // 消耗本轮节拍开火权
-		ExecuteFire(); // 瞬间开枪
+		bHasFiredThisBeat = true;
+		SequentialShotCount++;
+		GetWorldTimerManager().SetTimer(ResetShotCountTimer, this, &AHero::ResetShotCount, ShotCountResetTime, false);
+		ExecuteFire();
+	}
+	else if (CurrentTapTime >= TapTime - DelayTime) // Early hit - wait until beat
+	{
+		bHasFiredThisBeat = true;
+		SequentialShotCount++;
+		GetWorldTimerManager().SetTimer(ResetShotCountTimer, this, &AHero::ResetShotCount, ShotCountResetTime, false);
+		
+		float TimeToBeat = TapTime - CurrentTapTime;
+		// 如果时间太短，直接开火，否则延迟开火
+		if (TimeToBeat <= 0.01f)
+		{
+			ExecuteFire();
+		}
+		else
+		{
+			GetWorldTimerManager().SetTimer(FireTimerHandle, this, &AHero::ExecuteFire, TimeToBeat, false);
+		}
 	}
 	else
 	{
 		// MISS: 节奏不对
 		UE_LOG(LogTemp, Log, TEXT("MISS! Incorrect Rhythm. CurrentTime: %f"), CurrentTapTime);
-		// 这里可以添加哑火音效或视觉提示
+		ResetShotCount();
 	}
 }
 
@@ -178,8 +204,23 @@ void AHero::ExecuteFire()
 {
 	if (CurrentWeapon)
 	{
-		CurrentWeapon->Fire(CurrentFireDamage);
+		CurrentWeapon->Fire(PlayerAttack, GetDamageMultiplier(), BalanceConstant);
 	}
+}
+
+void AHero::ResetShotCount()
+{
+	SequentialShotCount = 0;
+	UE_LOG(LogTemp, Log, TEXT("Shot Count Reset"));
+}
+
+float AHero::GetDamageMultiplier() const
+{
+	if (SequentialShotCount >= 40) return 2.0f;
+	if (SequentialShotCount >= 20) return 1.4f;
+	if (SequentialShotCount >= 10) return 1.2f;
+	if (SequentialShotCount >= 5)  return 1.1f;
+	return 1.0f;
 }
 
 void AHero::HandleHealthChanged(float CurrentHealth)
@@ -193,6 +234,12 @@ void AHero::HandleHealthChanged(float CurrentHealth)
 		DelegatesSubsystem->CurrentHealthDelegate.Broadcast(CurrentHealth / MaxHP);
 	}
 }
+
+
+
+
+
+
 
 
 

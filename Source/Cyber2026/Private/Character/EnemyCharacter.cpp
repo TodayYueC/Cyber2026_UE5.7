@@ -23,15 +23,21 @@ void AEnemyCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	
-	if (UDelegatesSubsystem* DelegatesSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>())
+	if (GetWorld() && GetWorld()->GetGameInstance())
 	{
-		DelegatesSubsystem->VisibleChangeDelegate.AddDynamic(this, &AEnemyCharacter::HandleVisibleChange);
+		if (UDelegatesSubsystem* DelegatesSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>())
+		{
+			DelegatesSubsystem->VisibleChangeDelegate.AddDynamic(this, &AEnemyCharacter::HandleVisibleChange);
+		}
 	}
 
 	// Initial check
-	if (AHero* PlayerHero = Cast<AHero>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
+	if (GetWorld())
 	{
-		HandleVisibleChange(PlayerHero->bMask);
+		if (AHero* PlayerHero = Cast<AHero>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
+		{
+			HandleVisibleChange(PlayerHero->GetMask());
+		}
 	}
 }
 
@@ -40,8 +46,7 @@ void AEnemyCharacter::HandleVisibleChange(bool bNewMaskState)
 	// If bVisibleUnderMask matches bNewMaskState, show the enemy; otherwise hide it.
 	bool bShouldBeVisible = (bVisibleUnderMask == bNewMaskState);
 	SetActorHiddenInGame(!bShouldBeVisible);
-	
-
+	SetActorEnableCollision(bShouldBeVisible);
 }
 
 void AEnemyCharacter::Tick(float DeltaTime)

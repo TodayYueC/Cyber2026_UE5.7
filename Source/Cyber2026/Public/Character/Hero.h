@@ -51,9 +51,21 @@ protected:
 	AWeapon* CurrentWeapon;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Damage")
-	float FireDamage = 20.0f;
-	
-	float CurrentFireDamage;
+	float PlayerAttack = 25.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Damage")
+	float BalanceConstant = 1.0f;
+
+	int32 SequentialShotCount = 0;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Damage")
+	float ShotCountResetTime = 1.5f;
+
+	FTimerHandle ResetShotCountTimer;
+
+	void ResetShotCount();
+
+	float GetDamageMultiplier() const;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "SP")
 	float MaxSP;  

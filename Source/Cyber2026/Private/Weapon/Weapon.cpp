@@ -33,7 +33,7 @@ void AWeapon::Tick(float DeltaTime)
 
 }
 
-void AWeapon::Fire(float DamageAmount)
+void AWeapon::Fire(float PlayerAttack, float Multiplier, float BalanceConstant)
 {
 	// 1. 调试
 	GEngine->AddOnScreenDebugMessage(-1, 2.0f, FColor::Yellow, TEXT("Weapon Fired!"));
@@ -68,9 +68,9 @@ void AWeapon::Fire(float DamageAmount)
 		if (bHit)
 		{
 			AActor* HitActor = HitResult.GetActor();
-			bool bIsEnemy = HitActor && HitActor->IsA(AEnemyCharacter::StaticClass());
+			AEnemyCharacter* Enemy = Cast<AEnemyCharacter>(HitActor);
 
-			if (bIsEnemy)
+			if (Enemy)
 			{
 				// 5. 播放击中音效
 				if (HitSound)
@@ -85,7 +85,14 @@ void AWeapon::Fire(float DamageAmount)
 				}
 
 				// 7. 造成伤害
-				UGameplayStatics::ApplyDamage(HitActor, DamageAmount, PC, this, nullptr);
+				float EnemyDefense = Enemy->EnemyDefense;
+				float BaseDamage = (PlayerAttack - EnemyDefense) * BalanceConstant;
+				if (BaseDamage < 0.f) BaseDamage = 0.f;
+
+				float RandomFactor = FMath::FRandRange(0.9f, 1.1f);
+				float FinalDamage = BaseDamage * Multiplier * RandomFactor;
+
+				UGameplayStatics::ApplyDamage(HitActor, FinalDamage, PC, this, nullptr);
 			}
 			else
 			{

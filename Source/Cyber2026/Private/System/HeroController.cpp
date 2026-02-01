@@ -4,6 +4,7 @@
 #include "System/HeroController.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "InputAction.h"
 #include "GameFramework/Character.h"
 #include "Character/Hero.h"
 #include "Subsystem/DelegatesSubsystem.h"
@@ -36,6 +37,7 @@ void AHeroController::BeginPlay()
 			MainWidgetInstance->AddToViewport();
 			
 			// Setup for Start Menu
+			bIsPaused = true;
 			SetPause(true);
 			bShowMouseCursor = true;
 			FInputModeUIOnly InputMode;
@@ -110,63 +112,37 @@ void AHeroController::Look(const FInputActionValue& Value)
 
 void AHeroController::Fire()
 {
-	GetPawn<AHero>()->Fire();
+	if (AHero* Hero = GetPawn<AHero>())
+	{
+		Hero->Fire();
+	}
 }
 
 void AHeroController::Change()
 {
-	
-	GetPawn<AHero>()->ChangebMask();
-	GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>()->VisibleChangeDelegate.Broadcast(GetPawn<AHero>()->GetMask());
+	if (AHero* Hero = GetPawn<AHero>())
+	{
+		Hero->ChangebMask();
+		if (UDelegatesSubsystem* DS = GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>())
+		{
+			DS->VisibleChangeDelegate.Broadcast(Hero->GetMask());
+		}
+	}
 }
 
 void AHeroController::Run()
 {
-	GetPawn<AHero>()->StartSprint();
+	if (AHero* Hero = GetPawn<AHero>())
+	{
+		Hero->StartSprint();
+	}
 }
 
 void AHeroController::StopRun()
 {
-	GetPawn<AHero>()->StopSprint();
-}
-
-void AHeroController::TogglePause()
-{
-	if (MainWidgetInstance && MainWidgetInstance->IsInViewport()) return; // Don't allow pause during main menu
-
-	if (!bIsPaused)
+	if (AHero* Hero = GetPawn<AHero>())
 	{
-		if (PauseWidgetClass)
-		{
-			if (!PauseWidgetInstance)
-			{
-				PauseWidgetInstance = CreateWidget<UUserWidget>(this, PauseWidgetClass);
-			}
-			if (PauseWidgetInstance)
-			{
-				PauseWidgetInstance->AddToViewport();
-			}
-		}
-
-		bIsPaused = true;
-		SetPause(true);
-		bShowMouseCursor = true;
-		FInputModeGameAndUI InputMode;
-		if (PauseWidgetInstance) InputMode.SetWidgetToFocus(PauseWidgetInstance->TakeWidget());
-		SetInputMode(InputMode);
-	}
-	else
-	{
-		if (PauseWidgetInstance)
-		{
-			PauseWidgetInstance->RemoveFromParent();
-		}
-
-		bIsPaused = false;
-		SetPause(false);
-		bShowMouseCursor = false;
-		FInputModeGameOnly InputMode;
-		SetInputMode(InputMode);
+		Hero->StopSprint();
 	}
 }
 
@@ -190,4 +166,44 @@ void AHeroController::StartGame()
 	bShowMouseCursor = false;
 	FInputModeGameOnly InputMode;
 	SetInputMode(InputMode);
+}
+
+void AHeroController::TogglePause()
+{
+	if (MainWidgetInstance && MainWidgetInstance->IsInViewport()) return;
+
+	bIsPaused = !bIsPaused;
+	SetPause(bIsPaused);
+
+	if (bIsPaused)
+	{
+		if (PauseWidgetClass && !PauseWidgetInstance)
+		{
+			PauseWidgetInstance = CreateWidget<UUserWidget>(this, PauseWidgetClass);
+		}
+
+		if (PauseWidgetInstance)
+		{
+			PauseWidgetInstance->AddToViewport();
+		}
+
+		bShowMouseCursor = true;
+		FInputModeUIOnly InputMode;
+		if (PauseWidgetInstance)
+		{
+			InputMode.SetWidgetToFocus(PauseWidgetInstance->TakeWidget());
+		}
+		SetInputMode(InputMode);
+	}
+	else
+	{
+		if (PauseWidgetInstance)
+		{
+			PauseWidgetInstance->RemoveFromParent();
+		}
+
+		bShowMouseCursor = false;
+		FInputModeGameOnly InputMode;
+		SetInputMode(InputMode);
+	}
 }
