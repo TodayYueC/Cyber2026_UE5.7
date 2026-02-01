@@ -207,3 +207,63 @@ void AHeroController::TogglePause()
 		SetInputMode(InputMode);
 	}
 }
+
+void AHeroController::ShowSettlementUI()
+{
+	if (FightHudInstance)
+	{
+		FightHudInstance->RemoveFromParent();
+	}
+
+	if (SettlementWidgetClass && !SettlementWidgetInstance)
+	{
+		SettlementWidgetInstance = CreateWidget<UUserWidget>(this, SettlementWidgetClass);
+	}
+
+	if (SettlementWidgetInstance)
+	{
+		SettlementWidgetInstance->AddToViewport();
+		bShowMouseCursor = true;
+		FInputModeUIOnly InputMode;
+		InputMode.SetWidgetToFocus(SettlementWidgetInstance->TakeWidget());
+		SetInputMode(InputMode);
+	}
+}
+
+void AHeroController::ShowHurtUI()
+{
+	if (HurtWidgetClass)
+	{
+		UUserWidget* HurtWidget = CreateWidget<UUserWidget>(this, HurtWidgetClass);
+		if (HurtWidget)
+		{
+			HurtWidget->AddToViewport();
+		}
+	}
+}
+
+void AHeroController::SetWarningUI(bool bShow)
+{
+	if (bShow)
+	{
+		if (!WarningWidgetInstance && WarningWidgetClass)
+		{
+			WarningWidgetInstance = CreateWidget<UUserWidget>(this, WarningWidgetClass);
+			if (WarningWidgetInstance)
+			{
+				WarningWidgetInstance->AddToViewport();
+			}
+		}
+		else if (WarningWidgetInstance && !WarningWidgetInstance->IsInViewport())
+		{
+			WarningWidgetInstance->AddToViewport();
+		}
+	}
+	else
+	{
+		if (WarningWidgetInstance && WarningWidgetInstance->IsInViewport())
+		{
+			WarningWidgetInstance->RemoveFromParent();
+		}
+	}
+}

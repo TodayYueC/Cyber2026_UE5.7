@@ -11,6 +11,10 @@
 #include "TimerManager.h"
 #include "Component/HealthComponent.h"
 #include "Subsystem/DelegatesSubsystem.h"
+#include "System/HeroController.h"
+#include "NiagaraFunctionLibrary.h"
+#include "Kismet/GameplayStatics.h"
+#include "Character/EnemyCharacter.h"
 
 AHero::AHero()
 {
@@ -84,6 +88,9 @@ void AHero::BeginPlay()
 			CurrentWeapon->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("WeaponSocket"));
 		}
 	}
+
+	// 初始面具UI状态设置
+	OnMaskStateChanged(bMask);
 }
 
 void AHero::Tick(float DeltaTime)
@@ -132,6 +139,30 @@ void AHero::Tick(float DeltaTime)
 			DelegatesSubsystem->CurrentSPDelegate.Broadcast(GetSPPercent());
 		}
 	}
+
+	// Check for nearby enemies (3 meters = 300 units)
+	bool bEnemyNearby = false;
+	
+	TArray<AActor*> FoundEnemies;
+	UGameplayStatics::GetAllActorsOfClass(GetWorld(), AEnemyCharacter::StaticClass(), FoundEnemies);
+	
+	for (AActor* EnemyActor : FoundEnemies)
+	{
+		if (EnemyActor) 
+		{
+			float Distance = GetDistanceTo(EnemyActor);
+			if (Distance <= 300.0f)
+			{
+				bEnemyNearby = true;
+				break;
+			}
+		}
+	}
+
+	if (AHeroController* PC = Cast<AHeroController>(GetController()))
+	{
+		PC->SetWarningUI(bEnemyNearby);
+	}
 }
 
 void AHero::Fire()
@@ -177,6 +208,8 @@ void AHero::Fire()
 void AHero::ChangebMask()
 {
 	bMask = !bMask;
+	// 调用蓝图事件接口
+	OnMaskStateChanged(bMask);
 	//UE_LOG(LogTemp, Warning, TEXT("ChangebMask called! New bMask value: %s"), bMask ? TEXT("True") : TEXT("False"));
 }
 
@@ -205,6 +238,18 @@ void AHero::ExecuteFire()
 	if (CurrentWeapon)
 	{
 		CurrentWeapon->Fire(PlayerAttack, GetDamageMultiplier(), BalanceConstant);
+		
+		// 触发蓝图事件接口用于闪白
+		OnFireFlashTriggered();
+
+		// 同时发送全局子系统广播
+		if (GetWorld() && GetWorld()->GetGameInstance())
+		{
+			if (UDelegatesSubsystem* DS = GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>())
+			{
+				DS->OnFireFlashDelegate.Broadcast();
+			}
+		}
 	}
 }
 
@@ -235,11 +280,54 @@ void AHero::HandleHealthChanged(float CurrentHealth)
 	}
 }
 
+void AHero::Death()
+{
+	// Play death effects from base class (but we don't want to Destroy yet if we want to wait)
+	// Actually, let's just do what CharacterBase does but delay the UI.
+	
+	// If we call Super::Death(), it calls Destroy().
+	// Let's copy the effects from base class but skip Destroy() for now, or just let it Destroy and use the Controller's timer.
 
+	AHeroController* PC = Cast<AHeroController>(GetController());
+	
+	// Play sounds/particles (copied logic from base or just call a modified Super)
+	// Since I shouldn't change CharacterBase, I'll just override and handle it here.
 
+	if (DeathParticle)
+	{
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), DeathParticle, GetActorLocation(), GetActorRotation(), FVector(1.0f / 9.0f));
+	}
+	if (DeathSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, DeathSound, GetActorLocation());
+	}
 
+	if (PC)
+	{
+		FTimerHandle TimerHandle;
+		GetWorldTimerManager().SetTimer(TimerHandle, PC, &AHeroController::ShowSettlementUI, 1.0f, false);
+	}
 
+	// Disable input and movement instead of immediate Destroy
+	DetachFromControllerPendingDestroy();
+	GetCharacterMovement()->DisableMovement();
+	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	
+	// We can destroy the actor after a longer delay if needed, or just leave it.
+	SetLifeSpan(1.5f); 
+}
 
-
-
-
+float AHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
+{
+	float ActualDamage = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
+	
+	if (ActualDamage > 0.0f)
+	{
+		if (AHeroController* PC = Cast<AHeroController>(GetController()))
+		{
+			PC->ShowHurtUI();
+		}
+	}
+	
+	return ActualDamage;
+}
