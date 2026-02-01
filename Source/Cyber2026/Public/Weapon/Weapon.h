@@ -42,5 +42,5 @@ public:
 	virtual void Tick(float DeltaTime) override;
 
 	UFUNCTION(BlueprintCallable, Category = "Weapon")
-	void Fire(float DamageAmount);
+	void Fire(float PlayerAttack, float Multiplier, float BalanceConstant);
 };

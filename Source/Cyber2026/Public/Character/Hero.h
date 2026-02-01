@@ -41,6 +41,14 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure,Category = "Mask")
 	FORCEINLINE bool GetMask ()  { return bMask; }
 
+	/** 蓝图接口：当面具切换时调用，bIsRed 为 true 表示显示红色，false 表示蓝色 */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Mask|UI")
+	void OnMaskStateChanged(bool bIsRed);
+
+	/** 蓝图接口：当射击瞬间调用，用于触发面具闪白特效 */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Mask|UI")
+	void OnFireFlashTriggered();
+
 protected:
 	virtual void BeginPlay() override;
 	
@@ -51,9 +59,21 @@ protected:
 	AWeapon* CurrentWeapon;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Damage")
-	float FireDamage = 20.0f;
-	
-	float CurrentFireDamage;
+	float PlayerAttack = 25.0f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Damage")
+	float BalanceConstant = 1.0f;
+
+	int32 SequentialShotCount = 0;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Damage")
+	float ShotCountResetTime = 1.5f;
+
+	FTimerHandle ResetShotCountTimer;
+
+	void ResetShotCount();
+
+	float GetDamageMultiplier() const;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "SP")
 	float MaxSP;  
@@ -83,6 +103,10 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "SP")
 	float GetSPPercent() const { return CurrentSP / MaxSP; }
+
+	virtual void Death() override;
+
+	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, class AController* EventInstigator, AActor* DamageCauser) override;
 
 private:
 	void ExecuteFire();

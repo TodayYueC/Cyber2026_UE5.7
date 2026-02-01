@@ -52,6 +52,15 @@ public:
 	UPROPERTY(EditAnywhere, Category = "UI")
 	TSubclassOf<UUserWidget> FightHudClass;
 
+	UPROPERTY(EditAnywhere, Category = "UI")
+	TSubclassOf<UUserWidget> SettlementWidgetClass;
+
+	UPROPERTY(EditAnywhere, Category = "UI")
+	TSubclassOf<UUserWidget> HurtWidgetClass;
+
+	UPROPERTY(EditAnywhere, Category = "UI")
+	TSubclassOf<UUserWidget> WarningWidgetClass;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
@@ -69,6 +78,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void StartGame();
 
+	UFUNCTION(BlueprintCallable, Category = "UI")
+	void ShowSettlementUI();
+
+	UFUNCTION(BlueprintCallable, Category = "UI")
+	void ShowHurtUI();
+
+	UFUNCTION(BlueprintCallable, Category = "UI")
+	void SetWarningUI(bool bShow);
+
 private:
 	UPROPERTY()
 	UUserWidget* MainWidgetInstance;
@@ -78,6 +96,12 @@ private:
 
 	UPROPERTY()
 	UUserWidget* FightHudInstance;
+
+	UPROPERTY()
+	UUserWidget* SettlementWidgetInstance;
+
+	UPROPERTY()
+	UUserWidget* WarningWidgetInstance;
 
 	bool bIsPaused;
 };
