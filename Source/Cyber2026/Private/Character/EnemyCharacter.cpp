@@ -46,7 +46,6 @@ void AEnemyCharacter::HandleVisibleChange(bool bNewMaskState)
 	// If bVisibleUnderMask matches bNewMaskState, show the enemy; otherwise hide it.
 	bool bShouldBeVisible = (bVisibleUnderMask == bNewMaskState);
 	SetActorHiddenInGame(!bShouldBeVisible);
-	SetActorEnableCollision(bShouldBeVisible);
 }
 
 void AEnemyCharacter::Tick(float DeltaTime)
