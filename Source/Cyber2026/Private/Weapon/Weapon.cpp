@@ -7,6 +7,7 @@
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
 #include "Character/EnemyCharacter.h"
+#include "NiagaraFunctionLibrary.h"
 
 // Sets default values
 AWeapon::AWeapon()
@@ -40,7 +41,7 @@ void AWeapon::Fire(float DamageAmount)
 	// 2. 播放枪口特效 (假设 Socket 名称为 MuzzleFlashSocket)
 	 if (MuzzleFlash)
 	 {
-	 	UGameplayStatics::SpawnEmitterAttached(MuzzleFlash, WeaponMesh, TEXT("MuzzleFlashSocket"));
+	 	UNiagaraFunctionLibrary::SpawnSystemAttached(MuzzleFlash, WeaponMesh, TEXT("MuzzleFlashSocket"), FVector::ZeroVector, FRotator::ZeroRotator, EAttachLocation::SnapToTarget, true);
 	 }
 
 	// 3. 从屏幕中心进行射线检测
@@ -80,7 +81,7 @@ void AWeapon::Fire(float DamageAmount)
 				// 6. 播放击中位置特效
 				if (ImpactEffect)
 				{
-					UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), ImpactEffect, HitResult.Location, HitResult.ImpactNormal.Rotation());
+					UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), ImpactEffect, HitResult.Location, HitResult.ImpactNormal.Rotation());
 				}
 
 				// 7. 造成伤害

@@ -32,10 +32,10 @@ protected:
 	class USoundBase* MissSound;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effects")
-	class UParticleSystem* MuzzleFlash;
+	class UNiagaraSystem* MuzzleFlash;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effects")
-	class UParticleSystem* ImpactEffect;
+	class UNiagaraSystem* ImpactEffect;
 
 public:	
 	// Called every frame

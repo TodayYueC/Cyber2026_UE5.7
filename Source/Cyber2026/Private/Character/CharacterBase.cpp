@@ -4,6 +4,8 @@
 #include "Character/CharacterBase.h"
 #include "Component/HealthComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraComponent.h"
 
 // Sets default values
 ACharacterBase::ACharacterBase()
@@ -53,7 +55,11 @@ void ACharacterBase::Death()
 {
 	if (DeathParticle)
 	{
-		UGameplayStatics::SpawnEmitterAtLocation(GetWorld(),DeathParticle, GetActorLocation(), GetActorRotation());
+		UNiagaraComponent* NiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), DeathParticle, GetActorLocation(), GetActorRotation(), FVector(1.0f / 9.0f));
+		if (NiagaraComp)
+		{
+			NiagaraComp->SetCustomTimeDilation(3.0f);
+		}
 	}
 	if (DeathSound){
 		UGameplayStatics::PlaySoundAtLocation(this,DeathSound, GetActorLocation());

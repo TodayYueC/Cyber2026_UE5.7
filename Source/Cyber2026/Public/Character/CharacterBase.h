@@ -26,7 +26,7 @@ protected:
 	class USoundBase* DeathSound;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effects")
-	class UParticleSystem* DeathParticle;
+	class UNiagaraSystem* DeathParticle;
 public:	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;
