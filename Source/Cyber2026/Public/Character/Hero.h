@@ -6,6 +6,8 @@
 #include "Character/CharacterBase.h"
 #include "Hero.generated.h"
 
+class AWeapon; // 前向声明
+
 /**
  * 
  */
@@ -53,7 +55,7 @@ protected:
 	virtual void BeginPlay() override;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Weapon")
-	TSubclassOf<class AWeapon> StarterWeaponClass;
+	TSubclassOf<AWeapon> StarterWeaponClass;
 
 	UPROPERTY()
 	AWeapon* CurrentWeapon;
@@ -89,10 +91,18 @@ protected:
 
 	bool bIsSprinting;
 
+	// 自动射击模式仅运行时使用，不参与序列化
+	bool bIsAutoFireMode = false;
+
+	bool bIsFireInputHeld = false;
+
 public:	
 	virtual void Tick(float DeltaTime) override;
 	
 	void Fire();
+	void StopFire();
+
+	void ToggleFireMode();
 	
 	void ChangebMask();
 	
@@ -103,6 +113,12 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "SP")
 	float GetSPPercent() const { return CurrentSP / MaxSP; }
+
+	UFUNCTION(BlueprintPure, Category = "Combat")
+	bool IsAutoFireMode() const { return bIsAutoFireMode; }
+
+	UFUNCTION(BlueprintCallable, Category = "Test")
+	void HealToFull();
 
 	virtual void Death() override;
 

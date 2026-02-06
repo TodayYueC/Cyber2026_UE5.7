@@ -41,14 +41,12 @@ public:
 	UPROPERTY(BlueprintReadWrite,Category="EnemyState")
 	float EnemyAttackRange = 0.f;
 	UPROPERTY(BlueprintReadWrite,Category="EnemyState")
-	float EnemyMaxHP = 100.f;
+	float EnemyMaxHP = 50.f;
 	UPROPERTY(BlueprintReadWrite,Category="EnemyState")
-	float EnemyHP = 100.f;
+	float EnemyHP = 50.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "EnemyState")
 	float EnemyDefense = 5.0f;
 	
-	UPROPERTY()
-	class AEnemyController* EnemyController;
-	
+	virtual void Death() override;
 };

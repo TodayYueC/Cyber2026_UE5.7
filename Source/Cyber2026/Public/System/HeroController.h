@@ -68,11 +68,19 @@ protected:
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
 	void Fire();
+	void StopFire();
 	void Change();
 	void Run();
 	void StopRun();
-	
 	void TogglePause();
+	
+	void ToggleFireMode();
+
+	/** 调试功能：回满血 */
+	void DebugHeal();
+
+	void SetInputModeGame();
+	void SetInputModeUI(UUserWidget* Widget);
 
 public:
 	UFUNCTION(BlueprintCallable, Category = "UI")
@@ -86,6 +94,12 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void SetWarningUI(bool bShow);
+
+	// UFUNCTION(BlueprintCallable, Category = "Game")
+	// void RestartLevel();
+	//
+	// UFUNCTION(BlueprintCallable, Category = "Game")
+	// void QuitGame();
 
 private:
 	UPROPERTY()

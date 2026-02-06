@@ -27,7 +27,7 @@ protected:
 	virtual void BeginPlay() override;
 	
 	UPROPERTY(EditDefaultsOnly, Category="Health")
-	float MaxHealth = 100.0f;
+	float MaxHealth = 50.0f;
 
 public:	
 	

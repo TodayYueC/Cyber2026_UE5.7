@@ -21,6 +21,8 @@ void UHealthComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// 在游戏开始时确保当前血量等于编辑器中设置的最大血量
+	CurrentHealth = MaxHealth;
 }
 
 void UHealthComponent::SetCurrentHealth(float NewHealth)
@@ -39,5 +41,3 @@ void UHealthComponent::TakeDamage(float DamageAmount)
 	}
 	OnHealthChanged.Broadcast(CurrentHealth);
 }
-
-

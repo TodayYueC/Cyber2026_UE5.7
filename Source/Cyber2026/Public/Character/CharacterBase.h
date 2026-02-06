@@ -27,6 +27,10 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effects")
 	class UNiagaraSystem* DeathParticle;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Health")
+	bool bIsDead = false;
+
 public:	
 	// Called every frame
 	virtual void Tick(float DeltaTime) override;

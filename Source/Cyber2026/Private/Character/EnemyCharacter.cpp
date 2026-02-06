@@ -6,6 +6,7 @@
 #include "Character/Hero.h"
 #include "System/EnemyController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "Subsystem/DelegatesSubsystem.h"
 
 AEnemyCharacter::AEnemyCharacter()
@@ -51,4 +52,53 @@ void AEnemyCharacter::HandleVisibleChange(bool bNewMaskState)
 void AEnemyCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+}
+
+void AEnemyCharacter::Death()
+{
+	if (bIsDead)
+	{
+		return;
+	}
+
+	bIsDead = true;
+
+	// 设置检测的对象类型为 Pawn
+	TArray<TEnumAsByte<EObjectTypeQuery>> ObjectTypes;
+	ObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_Pawn));
+
+	// 忽略自身
+	TArray<AActor*> IgnoreActors;
+	IgnoreActors.Add(this);
+
+	TArray<AActor*> OutActors;
+
+	// 搜索半径 1米（100单位）内的所有 AEnemyCharacter
+	bool bHasOverlap = UKismetSystemLibrary::SphereOverlapActors(
+		GetWorld(),
+		GetActorLocation(),
+		100.0f, // 1米半径
+		ObjectTypes,
+		AEnemyCharacter::StaticClass(), // 关键：只过滤敌人类型
+		IgnoreActors,
+		OutActors
+	);
+
+	if (bHasOverlap)
+	{
+		for (AActor* OverlappedActor : OutActors)
+		{
+			// 对检测到的每个敌人施加 50 点伤害
+			UGameplayStatics::ApplyDamage(
+				OverlappedActor,
+				50.0f,
+				GetController(),
+				this,
+				UDamageType::StaticClass()
+			);
+		}
+	}
+
+	// 执行基类的死亡逻辑（特效、音效、销毁）
+	Super::Death();
 }

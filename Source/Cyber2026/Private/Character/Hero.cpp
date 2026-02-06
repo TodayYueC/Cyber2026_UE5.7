@@ -65,6 +65,9 @@ AHero::AHero()
 
 	SequentialShotCount = 0;
 	ShotCountResetTime = 1.5f; 
+
+	bIsAutoFireMode = false;
+	bIsFireInputHeld = false;
 }
 
 void AHero::BeginPlay()
@@ -110,6 +113,18 @@ void AHero::Tick(float DeltaTime)
 	if (OldTapTime < ResetPoint && CurrentTapTime >= ResetPoint)
 	{
 		bHasFiredThisBeat = false;
+	}
+
+	// 自动射击模式逻辑：长按开火且本拍未射击且处于卡点窗口内
+	if (bIsAutoFireMode && bIsFireInputHeld && !bHasFiredThisBeat)
+	{
+		// 当处于卡点窗口内（例如拍子刚开始或接近结束时）
+		if (CurrentTapTime <= 0.05f || CurrentTapTime >= TapTime - 0.05f)
+		{
+			bHasFiredThisBeat = true;
+			ExecuteFire();
+			// 注意：自动模式不增加也不扣除耐力
+		}
 	}
 
 	// 体力消耗
@@ -167,6 +182,11 @@ void AHero::Tick(float DeltaTime)
 
 void AHero::Fire()
 {
+	bIsFireInputHeld = true;
+
+	// 如果是自动模式，长按逻辑由 Tick 处理，此处不需要执行单发判定
+	if (bIsAutoFireMode) return;
+
 	if (bHasFiredThisBeat) return;
 
 	// 只要在判定窗口内（Early 或 Late），点下确认开火
@@ -178,6 +198,10 @@ void AHero::Fire()
 		bHasFiredThisBeat = true;
 		SequentialShotCount++;
 		GetWorldTimerManager().SetTimer(ResetShotCountTimer, this, &AHero::ResetShotCount, ShotCountResetTime, false);
+		
+		// 卡点射击增加耐力
+		CurrentSP = FMath::Clamp(CurrentSP + 10.0f, 0.0f, MaxSP);
+		
 		ExecuteFire();
 	}
 	else if (CurrentTapTime >= TapTime - DelayTime) // Early hit - wait until beat
@@ -185,6 +209,9 @@ void AHero::Fire()
 		bHasFiredThisBeat = true;
 		SequentialShotCount++;
 		GetWorldTimerManager().SetTimer(ResetShotCountTimer, this, &AHero::ResetShotCount, ShotCountResetTime, false);
+		
+		// 卡点射击增加耐力
+		CurrentSP = FMath::Clamp(CurrentSP + 10.0f, 0.0f, MaxSP);
 		
 		float TimeToBeat = TapTime - CurrentTapTime;
 		// 如果时间太短，直接开火，否则延迟开火
@@ -201,8 +228,23 @@ void AHero::Fire()
 	{
 		// MISS: 节奏不对
 		UE_LOG(LogTemp, Log, TEXT("MISS! Incorrect Rhythm. CurrentTime: %f"), CurrentTapTime);
+		
+		// 未卡点射击扣除耐力
+		CurrentSP = FMath::Clamp(CurrentSP - 10.0f, 0.0f, MaxSP);
+		
 		ResetShotCount();
 	}
+}
+
+void AHero::StopFire()
+{
+	bIsFireInputHeld = false;
+}
+
+void AHero::ToggleFireMode()
+{
+	bIsAutoFireMode = !bIsAutoFireMode;
+	UE_LOG(LogTemp, Warning, TEXT("Fire Mode Switched: %s"), bIsAutoFireMode ? TEXT("AUTO") : TEXT("MANUAL"));
 }
 
 void AHero::ChangebMask()
@@ -277,6 +319,14 @@ void AHero::HandleHealthChanged(float CurrentHealth)
 		if (HealthComponent) MaxHP = HealthComponent->GetMaxHealth();
 		
 		DelegatesSubsystem->CurrentHealthDelegate.Broadcast(CurrentHealth / MaxHP);
+	}
+}
+
+void AHero::HealToFull()
+{
+	if (HealthComponent)
+	{
+		HealthComponent->SetCurrentHealth(HealthComponent->GetMaxHealth());
 	}
 }
 

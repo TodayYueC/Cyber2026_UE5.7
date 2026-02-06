@@ -65,6 +65,7 @@ void AHeroController::SetupInputComponent()
 		if (HeroFire)
 		{
 			EI->BindAction(HeroFire, ETriggerEvent::Started, this, &AHeroController::Fire);
+			EI->BindAction(HeroFire, ETriggerEvent::Completed, this, &AHeroController::StopFire);
 		}
 		if (HeroChange)
 		{
@@ -81,6 +82,11 @@ void AHeroController::SetupInputComponent()
 			EI->BindAction(HeroPause, ETriggerEvent::Started, this, &AHeroController::TogglePause);
 		}
 	}
+	
+	// 绑定调试按键 H 用于回血
+	InputComponent->BindKey(EKeys::H, IE_Pressed, this, &AHeroController::DebugHeal);
+	// 绑定按键 B 用于切换射击模式
+	InputComponent->BindKey(EKeys::B, IE_Pressed, this, &AHeroController::ToggleFireMode);
 }
 
 void AHeroController::Move(const FInputActionValue& Value)
@@ -115,6 +121,14 @@ void AHeroController::Fire()
 	if (AHero* Hero = GetPawn<AHero>())
 	{
 		Hero->Fire();
+	}
+}
+
+void AHeroController::StopFire()
+{
+	if (AHero* Hero = GetPawn<AHero>())
+	{
+		Hero->StopFire();
 	}
 }
 
@@ -267,3 +281,52 @@ void AHeroController::SetWarningUI(bool bShow)
 		}
 	}
 }
+
+void AHeroController::DebugHeal()
+{
+	if (AHero* Hero = Cast<AHero>(GetPawn()))
+	{
+		Hero->HealToFull();
+	}
+}
+
+void AHeroController::ToggleFireMode()
+{
+	if (AHero* Hero = Cast<AHero>(GetPawn()))
+	{
+		Hero->ToggleFireMode();
+	}
+}
+
+void AHeroController::SetInputModeGame()
+{
+	FInputModeGameOnly InputMode;
+	SetInputMode(InputMode);
+}
+
+void AHeroController::SetInputModeUI(UUserWidget* Widget)
+{
+	bShowMouseCursor = true;
+	FInputModeUIOnly InputMode;
+	if (Widget)
+	{
+		InputMode.SetWidgetToFocus(Widget->TakeWidget());
+	}
+	SetInputMode(InputMode);
+}
+
+// void AHeroController::RestartLevel()
+// {
+// 	if (GetWorld())
+// 	{
+// 		UGameplayStatics::OpenLevel(GetWorld(), FName(*GetWorld()->GetName()), false);
+// 	}
+// }
+//
+// void AHeroController::QuitGame()
+// {
+// 	if (GetWorld())
+// 	{
+// 		GetWorld()->GetFirstPlayerController()->ConsoleCommand("quit");
+// 	}
+// }
