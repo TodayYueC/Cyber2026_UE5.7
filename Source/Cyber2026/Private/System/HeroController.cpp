@@ -1,47 +1,56 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
+// Copyright 2026 Cyber2026 Project. All Rights Reserved.
 
 #include "System/HeroController.h"
+
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputAction.h"
+#include "Blueprint/UserWidget.h"
 #include "GameFramework/Character.h"
+#include "Kismet/GameplayStatics.h"
+
 #include "Character/Hero.h"
 #include "Subsystem/DelegatesSubsystem.h"
-#include "Blueprint/UserWidget.h"
-#include "Kismet/GameplayStatics.h"
+
+namespace HeroControllerConstants
+{
+	constexpr float InitialCameraPitch = -20.0f;
+}
 
 void AHeroController::BeginPlay()
 {
 	Super::BeginPlay();
-	// 获取当前的控制旋转
+
+	// 设置初始摄像机俯仰角
 	FRotator InitialRotation = GetControlRotation();
-	// 设置初始俯仰角（Pitch）为 -20 度，调整初始视角高度
-	InitialRotation.Pitch = -20.0f;
+	InitialRotation.Pitch = HeroControllerConstants::InitialCameraPitch;
 	SetControlRotation(InitialRotation);
 
-	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
+	// 添加输入映射上下文
+	if (UEnhancedInputLocalPlayerSubsystem* Subsystem = 
+		ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
-		if (HeroIMC)
+		if (InputMappingContext)
 		{
-			Subsystem->AddMappingContext(HeroIMC, 0);
+			Subsystem->AddMappingContext(InputMappingContext, 0);
 		}
 	}
 
-	// Initialize Main UI
-	if (MainWidgetClass)
+	// 初始化主菜单UI
+	if (MainMenuWidgetClass)
 	{
-		MainWidgetInstance = CreateWidget<UUserWidget>(this, MainWidgetClass);
-		if (MainWidgetInstance)
+		MainMenuWidget = CreateWidget<UUserWidget>(this, MainMenuWidgetClass);
+		if (MainMenuWidget)
 		{
-			MainWidgetInstance->AddToViewport();
+			MainMenuWidget->AddToViewport();
 			
-			// Setup for Start Menu
-			bIsPaused = true;
+			// 配置为菜单模式
+			bIsGamePaused = true;
 			SetPause(true);
 			bShowMouseCursor = true;
+			
 			FInputModeUIOnly InputMode;
-			InputMode.SetWidgetToFocus(MainWidgetInstance->TakeWidget());
+			InputMode.SetWidgetToFocus(MainMenuWidget->TakeWidget());
 			InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 			SetInputMode(InputMode);
 		}
@@ -51,72 +60,84 @@ void AHeroController::BeginPlay()
 void AHeroController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
-	// 增强输入
-	if (UEnhancedInputComponent* EI = Cast<UEnhancedInputComponent>(InputComponent))
+
+	UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(InputComponent);
+	if (!EnhancedInput)
 	{
-		if (HeroMove)
-		{
-			EI->BindAction(HeroMove, ETriggerEvent::Triggered, this, &AHeroController::Move);
-		}
-		if (HeroLook)
-		{
-			EI->BindAction(HeroLook, ETriggerEvent::Triggered, this, &AHeroController::Look);
-		}
-		if (HeroFire)
-		{
-			EI->BindAction(HeroFire, ETriggerEvent::Started, this, &AHeroController::Fire);
-			EI->BindAction(HeroFire, ETriggerEvent::Completed, this, &AHeroController::StopFire);
-		}
-		if (HeroChange)
-		{
-			EI->BindAction(HeroChange, ETriggerEvent::Started, this, &AHeroController::Change);
-		}
-		if (HeroRun)
-		{
-			EI->BindAction(HeroRun, ETriggerEvent::Started, this, &AHeroController::Run);
-			EI->BindAction(HeroRun, ETriggerEvent::Completed, this, &AHeroController::StopRun);
-		}
-		if (HeroPause)
-		{
-			HeroPause->bTriggerWhenPaused = true;
-			EI->BindAction(HeroPause, ETriggerEvent::Started, this, &AHeroController::TogglePause);
-		}
+		return;
+	}
+
+	// 绑定增强输入动作
+	if (MoveAction)
+	{
+		EnhancedInput->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AHeroController::HandleMove);
 	}
 	
-	// 绑定调试按键 H 用于回血
-	InputComponent->BindKey(EKeys::H, IE_Pressed, this, &AHeroController::DebugHeal);
-	// 绑定按键 B 用于切换射击模式
-	InputComponent->BindKey(EKeys::B, IE_Pressed, this, &AHeroController::ToggleFireMode);
-}
-
-void AHeroController::Move(const FInputActionValue& Value)
-{
-
-	FVector2D MovementVector = Value.Get<FVector2D>();
-	if (GetCharacter())
+	if (LookAction)
 	{
-		// 获取当前控制器的旋转
-		FRotator InitialRotation = GetControlRotation();
-		FRotator YawRotation(0.0f, InitialRotation.Yaw, 0.0f);
-		FVector ForwardDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
-		FVector RightDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
-		// 添加前后移动输入
-		GetCharacter()->AddMovementInput(ForwardDirection, MovementVector.Y);
-		GetCharacter()->AddMovementInput(RightDirection, MovementVector.X);
+		EnhancedInput->BindAction(LookAction, ETriggerEvent::Triggered, this, &AHeroController::HandleLook);
 	}
-}
-
-void AHeroController::Look(const FInputActionValue& Value)
-{
-	FVector2D MovementVector = Value.Get<FVector2D>();
-	if (GetCharacter())
+	
+	if (FireAction)
 	{
-		AddYawInput(MovementVector.X);
-		AddPitchInput(MovementVector.Y);
+		EnhancedInput->BindAction(FireAction, ETriggerEvent::Started, this, &AHeroController::HandleFireStarted);
+		EnhancedInput->BindAction(FireAction, ETriggerEvent::Completed, this, &AHeroController::HandleFireCompleted);
 	}
+	
+	if (ChangeMaskAction)
+	{
+		EnhancedInput->BindAction(ChangeMaskAction, ETriggerEvent::Started, this, &AHeroController::HandleChangeMask);
+	}
+	
+	if (SprintAction)
+	{
+		EnhancedInput->BindAction(SprintAction, ETriggerEvent::Started, this, &AHeroController::HandleSprintStarted);
+		EnhancedInput->BindAction(SprintAction, ETriggerEvent::Completed, this, &AHeroController::HandleSprintCompleted);
+	}
+	
+	if (PauseAction)
+	{
+		PauseAction->bTriggerWhenPaused = true;
+		EnhancedInput->BindAction(PauseAction, ETriggerEvent::Started, this, &AHeroController::HandleTogglePause);
+	}
+
+	// 绑定调试按键
+	InputComponent->BindKey(EKeys::H, IE_Pressed, this, &AHeroController::HandleDebugHeal);
+	InputComponent->BindKey(EKeys::B, IE_Pressed, this, &AHeroController::HandleToggleFireMode);
 }
 
-void AHeroController::Fire()
+void AHeroController::HandleMove(const FInputActionValue& Value)
+{
+	if (!GetCharacter())
+	{
+		return;
+	}
+
+	const FVector2D MovementVector = Value.Get<FVector2D>();
+	
+	// 获取控制器的Yaw旋转
+	const FRotator YawRotation(0.0f, GetControlRotation().Yaw, 0.0f);
+	const FVector ForwardDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
+	const FVector RightDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
+
+	// 添加移动输入
+	GetCharacter()->AddMovementInput(ForwardDirection, MovementVector.Y);
+	GetCharacter()->AddMovementInput(RightDirection, MovementVector.X);
+}
+
+void AHeroController::HandleLook(const FInputActionValue& Value)
+{
+	if (!GetCharacter())
+	{
+		return;
+	}
+
+	const FVector2D LookVector = Value.Get<FVector2D>();
+	AddYawInput(LookVector.X);
+	AddPitchInput(LookVector.Y);
+}
+
+void AHeroController::HandleFireStarted()
 {
 	if (AHero* Hero = GetPawn<AHero>())
 	{
@@ -124,7 +145,7 @@ void AHeroController::Fire()
 	}
 }
 
-void AHeroController::StopFire()
+void AHeroController::HandleFireCompleted()
 {
 	if (AHero* Hero = GetPawn<AHero>())
 	{
@@ -132,19 +153,27 @@ void AHeroController::StopFire()
 	}
 }
 
-void AHeroController::Change()
+void AHeroController::HandleChangeMask()
 {
-	if (AHero* Hero = GetPawn<AHero>())
+	AHero* Hero = GetPawn<AHero>();
+	if (!Hero)
 	{
-		Hero->ChangebMask();
-		if (UDelegatesSubsystem* DS = GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>())
+		return;
+	}
+
+	Hero->ChangeMaskState();
+	
+	// 广播面具状态变化
+	if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
+	{
+		if (UDelegatesSubsystem* DS = GI->GetSubsystem<UDelegatesSubsystem>())
 		{
-			DS->VisibleChangeDelegate.Broadcast(Hero->GetMask());
+			DS->VisibleChangeDelegate.Broadcast(Hero->GetMaskState());
 		}
 	}
 }
 
-void AHeroController::Run()
+void AHeroController::HandleSprintStarted()
 {
 	if (AHero* Hero = GetPawn<AHero>())
 	{
@@ -152,7 +181,7 @@ void AHeroController::Run()
 	}
 }
 
-void AHeroController::StopRun()
+void AHeroController::HandleSprintCompleted()
 {
 	if (AHero* Hero = GetPawn<AHero>())
 	{
@@ -162,97 +191,98 @@ void AHeroController::StopRun()
 
 void AHeroController::StartGame()
 {
-	if (MainWidgetInstance)
+	// 移除主菜单
+	if (MainMenuWidget)
 	{
-		MainWidgetInstance->RemoveFromParent();
+		MainMenuWidget->RemoveFromParent();
 	}
 
-	if (FightHudClass && !FightHudInstance)
+	// 创建战斗HUD
+	if (FightHudClass && !FightHudWidget)
 	{
-		FightHudInstance = CreateWidget<UUserWidget>(this, FightHudClass);
-		if (FightHudInstance)
+		FightHudWidget = CreateWidget<UUserWidget>(this, FightHudClass);
+		if (FightHudWidget)
 		{
-			FightHudInstance->AddToViewport();
+			FightHudWidget->AddToViewport();
 		}
 	}
 
+	// 切换到游戏模式
 	SetPause(false);
 	bShowMouseCursor = false;
-	FInputModeGameOnly InputMode;
-	SetInputMode(InputMode);
+	SetInputModeGame();
 }
 
-void AHeroController::TogglePause()
+void AHeroController::HandleTogglePause()
 {
-	if (MainWidgetInstance && MainWidgetInstance->IsInViewport()) return;
-
-	bIsPaused = !bIsPaused;
-	SetPause(bIsPaused);
-
-	if (bIsPaused)
+	// 如果主菜单显示中，不处理暂停
+	if (MainMenuWidget && MainMenuWidget->IsInViewport())
 	{
-		if (PauseWidgetClass && !PauseWidgetInstance)
+		return;
+	}
+
+	bIsGamePaused = !bIsGamePaused;
+	SetPause(bIsGamePaused);
+
+	if (bIsGamePaused)
+	{
+		// 创建或显示暂停菜单
+		if (PauseWidgetClass && !PauseWidget)
 		{
-			PauseWidgetInstance = CreateWidget<UUserWidget>(this, PauseWidgetClass);
+			PauseWidget = CreateWidget<UUserWidget>(this, PauseWidgetClass);
 		}
 
-		if (PauseWidgetInstance)
+		if (PauseWidget)
 		{
-			PauseWidgetInstance->AddToViewport();
+			PauseWidget->AddToViewport();
+			SetInputModeUI(PauseWidget);
 		}
-
-		bShowMouseCursor = true;
-		FInputModeUIOnly InputMode;
-		if (PauseWidgetInstance)
-		{
-			InputMode.SetWidgetToFocus(PauseWidgetInstance->TakeWidget());
-		}
-		SetInputMode(InputMode);
 	}
 	else
 	{
-		if (PauseWidgetInstance)
+		// 隐藏暂停菜单
+		if (PauseWidget)
 		{
-			PauseWidgetInstance->RemoveFromParent();
+			PauseWidget->RemoveFromParent();
 		}
 
 		bShowMouseCursor = false;
-		FInputModeGameOnly InputMode;
-		SetInputMode(InputMode);
+		SetInputModeGame();
 	}
 }
 
 void AHeroController::ShowSettlementUI()
 {
-	if (FightHudInstance)
+	// 移除战斗HUD
+	if (FightHudWidget)
 	{
-		FightHudInstance->RemoveFromParent();
+		FightHudWidget->RemoveFromParent();
 	}
 
-	if (SettlementWidgetClass && !SettlementWidgetInstance)
+	// 创建结算UI
+	if (SettlementWidgetClass && !SettlementWidget)
 	{
-		SettlementWidgetInstance = CreateWidget<UUserWidget>(this, SettlementWidgetClass);
+		SettlementWidget = CreateWidget<UUserWidget>(this, SettlementWidgetClass);
 	}
 
-	if (SettlementWidgetInstance)
+	if (SettlementWidget)
 	{
-		SettlementWidgetInstance->AddToViewport();
-		bShowMouseCursor = true;
-		FInputModeUIOnly InputMode;
-		InputMode.SetWidgetToFocus(SettlementWidgetInstance->TakeWidget());
-		SetInputMode(InputMode);
+		SettlementWidget->AddToViewport();
+		SetInputModeUI(SettlementWidget);
 	}
 }
 
 void AHeroController::ShowHurtUI()
 {
-	if (HurtWidgetClass)
+	if (!HurtWidgetClass)
 	{
-		UUserWidget* HurtWidget = CreateWidget<UUserWidget>(this, HurtWidgetClass);
-		if (HurtWidget)
-		{
-			HurtWidget->AddToViewport();
-		}
+		return;
+	}
+
+	// 每次受伤创建新的Widget（用于播放动画后自动销毁）
+	if (UUserWidget* HurtWidget = CreateWidget<UUserWidget>(this, HurtWidgetClass))
+	{
+		HurtWidget->AddToViewport();
 	}
 }
 
@@ -260,39 +290,38 @@ void AHeroController::SetWarningUI(bool bShow)
 {
 	if (bShow)
 	{
-		if (!WarningWidgetInstance && WarningWidgetClass)
+		// 显示警告UI
+		if (!WarningWidget && WarningWidgetClass)
 		{
-			WarningWidgetInstance = CreateWidget<UUserWidget>(this, WarningWidgetClass);
-			if (WarningWidgetInstance)
-			{
-				WarningWidgetInstance->AddToViewport();
-			}
+			WarningWidget = CreateWidget<UUserWidget>(this, WarningWidgetClass);
 		}
-		else if (WarningWidgetInstance && !WarningWidgetInstance->IsInViewport())
+		
+		if (WarningWidget && !WarningWidget->IsInViewport())
 		{
-			WarningWidgetInstance->AddToViewport();
+			WarningWidget->AddToViewport();
 		}
 	}
 	else
 	{
-		if (WarningWidgetInstance && WarningWidgetInstance->IsInViewport())
+		// 隐藏警告UI
+		if (WarningWidget && WarningWidget->IsInViewport())
 		{
-			WarningWidgetInstance->RemoveFromParent();
+			WarningWidget->RemoveFromParent();
 		}
 	}
 }
 
-void AHeroController::DebugHeal()
+void AHeroController::HandleDebugHeal()
 {
-	if (AHero* Hero = Cast<AHero>(GetPawn()))
+	if (AHero* Hero = GetPawn<AHero>())
 	{
 		Hero->HealToFull();
 	}
 }
 
-void AHeroController::ToggleFireMode()
+void AHeroController::HandleToggleFireMode()
 {
-	if (AHero* Hero = Cast<AHero>(GetPawn()))
+	if (AHero* Hero = GetPawn<AHero>())
 	{
 		Hero->ToggleFireMode();
 	}
@@ -307,6 +336,7 @@ void AHeroController::SetInputModeGame()
 void AHeroController::SetInputModeUI(UUserWidget* Widget)
 {
 	bShowMouseCursor = true;
+	
 	FInputModeUIOnly InputMode;
 	if (Widget)
 	{
@@ -315,18 +345,3 @@ void AHeroController::SetInputModeUI(UUserWidget* Widget)
 	SetInputMode(InputMode);
 }
 
-// void AHeroController::RestartLevel()
-// {
-// 	if (GetWorld())
-// 	{
-// 		UGameplayStatics::OpenLevel(GetWorld(), FName(*GetWorld()->GetName()), false);
-// 	}
-// }
-//
-// void AHeroController::QuitGame()
-// {
-// 	if (GetWorld())
-// 	{
-// 		GetWorld()->GetFirstPlayerController()->ConsoleCommand("quit");
-// 	}
-// }

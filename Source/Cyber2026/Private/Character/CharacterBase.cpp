@@ -1,5 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
+// Copyright 2026 Cyber2026 Project. All Rights Reserved.
 
 #include "Character/CharacterBase.h"
 #include "Component/HealthComponent.h"
@@ -7,75 +6,82 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraComponent.h"
 
-// Sets default values
 ACharacterBase::ACharacterBase()
+	: bIsDead(false)
 {
- 	// Set this character to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = true;
-	
+	// 基类默认不需要每帧更新，子类可根据需要开启
+	PrimaryActorTick.bCanEverTick = false;
+
+	// 创建生命值组件
 	HealthComponent = CreateDefaultSubobject<UHealthComponent>(TEXT("HealthComponent"));
 }
 
-// Called when the game starts or when spawned
 void ACharacterBase::BeginPlay()
 {
 	Super::BeginPlay();
-	
 }
 
-// Called every frame
 void ACharacterBase::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-
 }
 
-// Called to bind functionality to input
 void ACharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
-
 }
 
-float ACharacterBase::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
+float ACharacterBase::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, 
+	AController* EventInstigator, AActor* DamageCauser)
 {
+	// 已死亡的角色不再受到伤害
 	if (bIsDead)
 	{
 		return 0.0f;
 	}
 
-	float ActualDamage = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
+	const float ActualDamage = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
+	
 	if (HealthComponent)
 	{
 		HealthComponent->TakeDamage(ActualDamage);
+		
+		// 检查是否死亡
+		if (HealthComponent->GetCurrentHealth() <= 0.0f)
+		{
+			Death();
+		}
 	}
-	if (HealthComponent && HealthComponent->CurrentHealth <= 0.0f)
-	{
-		Death();
-	}
+	
 	return ActualDamage;
 }
 
 void ACharacterBase::Death()
 {
-	if (IsPendingKillPending())
+	// 防止重复调用
+	if (bIsDead || IsPendingKillPending())
 	{
 		return;
 	}
 
 	bIsDead = true;
 
+	// 播放死亡粒子特效
 	if (DeathParticle)
 	{
-		UNiagaraComponent* NiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), DeathParticle, GetActorLocation(), GetActorRotation(), FVector(1.0f / 9.0f));
-		if (NiagaraComp)
+		constexpr float ParticleScale = 1.0f / 9.0f;
+		if (UNiagaraComponent* NiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+			GetWorld(), DeathParticle, GetActorLocation(), GetActorRotation(), FVector(ParticleScale)))
 		{
 			NiagaraComp->SetCustomTimeDilation(3.0f);
 		}
 	}
-	if (DeathSound){
-		UGameplayStatics::PlaySoundAtLocation(this,DeathSound, GetActorLocation());
+
+	// 播放死亡音效
+	if (DeathSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, DeathSound, GetActorLocation());
 	}
-	
-	this->Destroy();
+
+	Destroy();
 }

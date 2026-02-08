@@ -1,43 +1,71 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
+// Copyright 2026 Cyber2026 Project. All Rights Reserved.
 
 #include "Component/HealthComponent.h"
-#include "Engine/GameInstance.h"
 
-// Sets default values for this component's properties
 UHealthComponent::UHealthComponent()
+	: CurrentHealth(MaxHealth)
 {
-	// Set this component to be initialized when the game starts, and to be ticked every frame.  You can turn these features
-	// off to improve performance if you don't need them.
+	// 生命值组件不需要每帧更新
 	PrimaryComponentTick.bCanEverTick = false;
-	MaxHealth = 100.0f;
-	CurrentHealth = MaxHealth;
-	// ...
 }
 
-
-// Called when the game starts
 void UHealthComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// 在游戏开始时确保当前血量等于编辑器中设置的最大血量
+	// 游戏开始时设置当前血量为最大血量
 	CurrentHealth = MaxHealth;
 }
 
 void UHealthComponent::SetCurrentHealth(float NewHealth)
 {
+	const float OldHealth = CurrentHealth;
 	CurrentHealth = FMath::Clamp(NewHealth, 0.0f, MaxHealth);
-	
-	OnHealthChanged.Broadcast(CurrentHealth);
+
+	// 仅在值改变时广播
+	if (!FMath::IsNearlyEqual(OldHealth, CurrentHealth))
+	{
+		OnHealthChanged.Broadcast(CurrentHealth);
+	}
 }
 
-void UHealthComponent::TakeDamage(float DamageAmount)
+float UHealthComponent::TakeDamage(float DamageAmount)
 {
-	CurrentHealth -= DamageAmount;
-	if (CurrentHealth < 0.0f)
+	if (DamageAmount <= 0.0f)
 	{
-		CurrentHealth = 0.0f;
+		return 0.0f;
 	}
-	OnHealthChanged.Broadcast(CurrentHealth);
+
+	const float OldHealth = CurrentHealth;
+	CurrentHealth = FMath::Max(CurrentHealth - DamageAmount, 0.0f);
+	
+	const float ActualDamage = OldHealth - CurrentHealth;
+	
+	if (ActualDamage > 0.0f)
+	{
+		OnHealthChanged.Broadcast(CurrentHealth);
+	}
+	
+	return ActualDamage;
 }
+
+float UHealthComponent::Heal(float HealAmount)
+{
+	if (HealAmount <= 0.0f || CurrentHealth >= MaxHealth)
+	{
+		return 0.0f;
+	}
+
+	const float OldHealth = CurrentHealth;
+	CurrentHealth = FMath::Min(CurrentHealth + HealAmount, MaxHealth);
+	
+	const float ActualHeal = CurrentHealth - OldHealth;
+	
+	if (ActualHeal > 0.0f)
+	{
+		OnHealthChanged.Broadcast(CurrentHealth);
+	}
+	
+	return ActualHeal;
+}
+

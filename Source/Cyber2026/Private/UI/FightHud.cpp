@@ -1,22 +1,41 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
+// Copyright 2026 Cyber2026 Project. All Rights Reserved.
 
 #include "UI/FightHud.h"
+
 #include "Components/ProgressBar.h"
 #include "Subsystem/DelegatesSubsystem.h"
 
 void UFightHud::NativeConstruct()
 {
 	Super::NativeConstruct();
-	
-	if (UDelegatesSubsystem* DelegatesSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>())
+
+	// 订阅全局事件
+	if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
 	{
-		DelegatesSubsystem->CurrentHealthDelegate.AddDynamic(this, &UFightHud::UpdateHealthBar);
-		DelegatesSubsystem->CurrentSPDelegate.AddDynamic(this, &UFightHud::UpdateSPBar);
+		if (UDelegatesSubsystem* DS = GI->GetSubsystem<UDelegatesSubsystem>())
+		{
+			DS->CurrentHealthDelegate.AddDynamic(this, &UFightHud::OnHealthPercentChanged);
+			DS->CurrentSPDelegate.AddDynamic(this, &UFightHud::OnSPPercentChanged);
+		}
 	}
 }
 
-void UFightHud::UpdateHealthBar(float HealthPercent)
+void UFightHud::NativeDestruct()
+{
+	// 取消订阅事件，防止悬空指针
+	if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
+	{
+		if (UDelegatesSubsystem* DS = GI->GetSubsystem<UDelegatesSubsystem>())
+		{
+			DS->CurrentHealthDelegate.RemoveDynamic(this, &UFightHud::OnHealthPercentChanged);
+			DS->CurrentSPDelegate.RemoveDynamic(this, &UFightHud::OnSPPercentChanged);
+		}
+	}
+
+	Super::NativeDestruct();
+}
+
+void UFightHud::OnHealthPercentChanged(float HealthPercent)
 {
 	if (HealthBar)
 	{
@@ -24,7 +43,7 @@ void UFightHud::UpdateHealthBar(float HealthPercent)
 	}
 }
 
-void UFightHud::UpdateSPBar(float SPPercent)
+void UFightHud::OnSPPercentChanged(float SPPercent)
 {
 	if (SPBar)
 	{

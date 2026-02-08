@@ -1,51 +1,54 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
+// Copyright 2026 Cyber2026 Project. All Rights Reserved.
 
 #include "Character/EnemyCharacter.h"
 
 #include "Character/Hero.h"
 #include "System/EnemyController.h"
+#include "Subsystem/DelegatesSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
-#include "Subsystem/DelegatesSubsystem.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraComponent.h"
+
+namespace EnemyConstants
+{
+	/** 死亡连锁伤害范围（1米） */
+	constexpr float ChainDeathRadius = 100.0f;
+	
+	/** 死亡连锁伤害值 */
+	constexpr float ChainDeathDamage = 50.0f;
+}
 
 AEnemyCharacter::AEnemyCharacter()
+	: bVisibleUnderRedMask(true)
 {
-	// MeshComponent = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("SkeletalMeshComponent"));
-	// MeshComponent->SetupAttachment(RootComponent);
-	// BirdCollision = CreateDefaultSubobject<USphereComponent>(TEXT("Sphere"));
-	// BirdCollision->SetupAttachment(RootComponent);
-	// 在角色类的构造函数中
-	
 	AIControllerClass = AEnemyController::StaticClass();
 }
 
 void AEnemyCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	
-	if (GetWorld() && GetWorld()->GetGameInstance())
+
+	// 订阅面具状态变化事件
+	if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
 	{
-		if (UDelegatesSubsystem* DelegatesSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>())
+		if (UDelegatesSubsystem* DS = GI->GetSubsystem<UDelegatesSubsystem>())
 		{
-			DelegatesSubsystem->VisibleChangeDelegate.AddDynamic(this, &AEnemyCharacter::HandleVisibleChange);
+			DS->VisibleChangeDelegate.AddDynamic(this, &AEnemyCharacter::HandleMaskStateChange);
 		}
 	}
 
-	// Initial check
-	if (GetWorld())
+	// 根据当前面具状态初始化可见性
+	if (const AHero* PlayerHero = Cast<AHero>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
 	{
-		if (AHero* PlayerHero = Cast<AHero>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0)))
-		{
-			HandleVisibleChange(PlayerHero->GetMask());
-		}
+		HandleMaskStateChange(PlayerHero->GetMaskState());
 	}
 }
 
-void AEnemyCharacter::HandleVisibleChange(bool bNewMaskState)
+void AEnemyCharacter::HandleMaskStateChange(bool bNewMaskState)
 {
-	// If bVisibleUnderMask matches bNewMaskState, show the enemy; otherwise hide it.
-	bool bShouldBeVisible = (bVisibleUnderMask == bNewMaskState);
+	// 如果敌人的可见性标志与面具状态匹配，则显示；否则隐藏
+	const bool bShouldBeVisible = (bVisibleUnderRedMask == bNewMaskState);
 	SetActorHiddenInGame(!bShouldBeVisible);
 }
 
@@ -56,49 +59,69 @@ void AEnemyCharacter::Tick(float DeltaTime)
 
 void AEnemyCharacter::Death()
 {
-	if (bIsDead)
+	// 防止重复调用
+	if (IsDead() || IsPendingKillPending())
 	{
 		return;
 	}
 
+	// ⚠️ 关键步骤1：立即设置死亡标志，防止连锁伤害导致的无限递归
+	// 当连锁伤害回到已死亡的敌人时，TakeDamage() 会检查 bIsDead 并直接返回 0
 	bIsDead = true;
 
-	// 设置检测的对象类型为 Pawn
+	// ⚠️ 关键步骤2：执行连锁伤害逻辑（此时 Actor 还未销毁，可以正常获取位置等信息）
 	TArray<TEnumAsByte<EObjectTypeQuery>> ObjectTypes;
 	ObjectTypes.Add(UEngineTypes::ConvertToObjectType(ECC_Pawn));
 
-	// 忽略自身
 	TArray<AActor*> IgnoreActors;
 	IgnoreActors.Add(this);
 
-	TArray<AActor*> OutActors;
+	TArray<AActor*> OverlappedActors;
 
-	// 搜索半径 1米（100单位）内的所有 AEnemyCharacter
-	bool bHasOverlap = UKismetSystemLibrary::SphereOverlapActors(
+	const bool bHasOverlap = UKismetSystemLibrary::SphereOverlapActors(
 		GetWorld(),
 		GetActorLocation(),
-		100.0f, // 1米半径
+		EnemyConstants::ChainDeathRadius,
 		ObjectTypes,
-		AEnemyCharacter::StaticClass(), // 关键：只过滤敌人类型
+		AEnemyCharacter::StaticClass(),
 		IgnoreActors,
-		OutActors
+		OverlappedActors
 	);
 
 	if (bHasOverlap)
 	{
-		for (AActor* OverlappedActor : OutActors)
+		for (AActor* OverlappedActor : OverlappedActors)
 		{
-			// 对检测到的每个敌人施加 50 点伤害
-			UGameplayStatics::ApplyDamage(
-				OverlappedActor,
-				50.0f,
-				GetController(),
-				this,
-				UDamageType::StaticClass()
-			);
+			if (IsValid(OverlappedActor))
+			{
+				UGameplayStatics::ApplyDamage(
+					OverlappedActor,
+					EnemyConstants::ChainDeathDamage,
+					GetController(),
+					this,
+					UDamageType::StaticClass()
+				);
+			}
 		}
 	}
 
-	// 执行基类的死亡逻辑（特效、音效、销毁）
-	Super::Death();
+	// ⚠️ 关键步骤3：播放死亡特效和音效，然后销毁
+	// 注意：不能调用 Super::Death()，因为它会检查 bIsDead 并提前返回
+	// 我们需要手动复制基类的特效/音效/销毁逻辑
+	if (DeathParticle)
+	{
+		constexpr float ParticleScale = 1.0f / 9.0f;
+		if (UNiagaraComponent* NiagaraComp = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+			GetWorld(), DeathParticle, GetActorLocation(), GetActorRotation(), FVector(ParticleScale)))
+		{
+			NiagaraComp->SetCustomTimeDilation(3.0f);
+		}
+	}
+
+	if (DeathSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, DeathSound, GetActorLocation());
+	}
+
+	Destroy();
 }

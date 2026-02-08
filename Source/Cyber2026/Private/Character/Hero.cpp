@@ -1,84 +1,101 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
+// Copyright 2026 Cyber2026 Project. All Rights Reserved.
 
 #include "Character/Hero.h"
 
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
-#include "Components/StaticMeshComponent.h"
-#include "Weapon/Weapon.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "TimerManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "NiagaraFunctionLibrary.h"
+
+#include "Weapon/Weapon.h"
 #include "Component/HealthComponent.h"
 #include "Subsystem/DelegatesSubsystem.h"
 #include "System/HeroController.h"
-#include "NiagaraFunctionLibrary.h"
-#include "Kismet/GameplayStatics.h"
 #include "Character/EnemyCharacter.h"
 
-AHero::AHero()
+namespace HeroConstants
 {
-	GetCharacterMovement()->MaxWalkSpeed = 300.0f;
+	// 移动速度
+	constexpr float DefaultWalkSpeed = 300.0f;
+	constexpr float SprintSpeed = 600.0f;
 	
+	// 相机设置
+	constexpr float SpringArmLength = 180.0f;
+	constexpr float InitialPitch = -20.0f;
+	
+	// 节奏射击
+	constexpr float AutoFireWindowTolerance = 0.05f;
+	
+	// 敌人检测
+	constexpr float EnemyProximityWarningDistance = 300.0f;
+}
+
+AHero::AHero()
+	: bMaskActive(true)
+	, bIsSprinting(false)
+	, bIsAutoFireMode(false)
+	, bIsFireInputHeld(false)
+	, bHasFiredThisBeat(false)
+{
+	// 开启Tick（Hero需要每帧更新节奏和体力系统）
 	PrimaryActorTick.bCanEverTick = true;
-	//摄像机与弹簧臂
+
+	// 配置移动组件
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->MaxWalkSpeed = HeroConstants::DefaultWalkSpeed;
+		Movement->bOrientRotationToMovement = false;
+	}
+
+	// 创建并配置弹簧臂组件
 	SpringArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("SpringArm"));
-	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
 	SpringArm->SetupAttachment(RootComponent);
-	Camera->SetupAttachment(SpringArm);
-	// 设置摄像机位置
-	Camera->SetRelativeLocation(FVector::ZeroVector);
-	SpringArm->TargetArmLength = 180.0f;
+	SpringArm->TargetArmLength = HeroConstants::SpringArmLength;
 	SpringArm->SocketOffset = FVector(0.0f, 65.0f, 60.0f);
-	SpringArm->bDoCollisionTest = false;
-	
-	// 旋转逻辑
+	SpringArm->bDoCollisionTest = true;
 	SpringArm->bUsePawnControlRotation = true;
+
+	// 创建并配置摄像机组件
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(SpringArm);
+	Camera->SetRelativeLocation(FVector::ZeroVector);
 	Camera->bUsePawnControlRotation = false;
 
+	// 配置控制器旋转设置
 	bUseControllerRotationYaw = true;
 	bUseControllerRotationPitch = false;
 	bUseControllerRotationRoll = false;
-	
 
-	// 朝向移动方向
-	GetCharacterMovement()->bOrientRotationToMovement = false;
-	
-	// 调整骨骼网格体的相对旋转和位置，使其与胶囊体对齐
-	GetMesh()->SetRelativeRotation(FRotator(0.0f, -90.0f, 0.0f));
-	GetMesh()->SetRelativeLocation(FVector(0.0f, 0.0f, -88.0f));
+	// 调整骨骼网格体位置使其与胶囊体对齐
+	if (USkeletalMeshComponent* MeshComp = GetMesh())
+	{
+		MeshComp->SetRelativeRotation(FRotator(0.0f, -90.0f, 0.0f));
+		MeshComp->SetRelativeLocation(FVector(0.0f, 0.0f, -88.0f));
+	}
 
-	// 设置角色旋转速率
-	// GetCharacterMovement()->RotationRate = FRotator(0.0f, 540.0f, 0.0f);
+	// 初始化节奏系统
+	BeatDuration = 1.0f;
+	BeatTolerance = 0.25f;
+	CurrentBeatTime = BeatDuration / 2.0f;
 
-	TapTime = 1.0f;
-	DelayTime = 0.25f;
-	CurrentTapTime = DelayTime/2.0f;
-	
-	bMask = true;
-	
-	MaxSP = 100.0f;
+	// 初始化体力系统
 	CurrentSP = MaxSP;
-	bIsSprinting = false;
-
-	bHasFiredThisBeat = false;
-
-	SequentialShotCount = 0;
-	ShotCountResetTime = 1.5f; 
-
-	bIsAutoFireMode = false;
-	bIsFireInputHeld = false;
 }
 
 void AHero::BeginPlay()
 {
 	Super::BeginPlay();
-	
+
+	// 绑定生命值变化事件
 	if (HealthComponent)
 	{
 		HealthComponent->OnHealthChanged.AddDynamic(this, &AHero::HandleHealthChanged);
 	}
 
+	// 生成初始武器
 	if (StarterWeaponClass)
 	{
 		FActorSpawnParameters SpawnParams;
@@ -88,133 +105,105 @@ void AHero::BeginPlay()
 		CurrentWeapon = GetWorld()->SpawnActor<AWeapon>(StarterWeaponClass, SpawnParams);
 		if (CurrentWeapon)
 		{
-			CurrentWeapon->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("WeaponSocket"));
+			CurrentWeapon->AttachToComponent(
+				GetMesh(), 
+				FAttachmentTransformRules::SnapToTargetNotIncludingScale, 
+				TEXT("WeaponSocket")
+			);
 		}
 	}
 
-	// 初始面具UI状态设置
-	OnMaskStateChanged(bMask);
+	// 初始化面具UI状态
+	OnMaskStateChanged(bMaskActive);
 }
 
 void AHero::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	
-	float OldTapTime = CurrentTapTime;
-	CurrentTapTime += DeltaTime;
-	
-	if (CurrentTapTime >= TapTime)
+
+	// 更新节奏系统
+	const float OldBeatTime = CurrentBeatTime;
+	CurrentBeatTime += DeltaTime;
+
+	if (CurrentBeatTime >= BeatDuration)
 	{
-		CurrentTapTime -= TapTime;
+		CurrentBeatTime -= BeatDuration;
 	}
 
-	// 在周期的中点（反拍）重置开火权，防止一个判定窗口内双连发
-	float ResetPoint = TapTime * 0.5f;
-	if (OldTapTime < ResetPoint && CurrentTapTime >= ResetPoint)
+	// 在节拍中点重置开火权（防止一个判定窗口内双连发）
+	const float ResetPoint = BeatDuration * 0.5f;
+	if (OldBeatTime < ResetPoint && CurrentBeatTime >= ResetPoint)
 	{
 		bHasFiredThisBeat = false;
 	}
 
-	// 自动射击模式逻辑：长按开火且本拍未射击且处于卡点窗口内
+	// 自动射击模式逻辑
 	if (bIsAutoFireMode && bIsFireInputHeld && !bHasFiredThisBeat)
 	{
-		// 当处于卡点窗口内（例如拍子刚开始或接近结束时）
-		if (CurrentTapTime <= 0.05f || CurrentTapTime >= TapTime - 0.05f)
+		const bool bInAutoFireWindow = 
+			CurrentBeatTime <= HeroConstants::AutoFireWindowTolerance || 
+			CurrentBeatTime >= BeatDuration - HeroConstants::AutoFireWindowTolerance;
+		
+		if (bInAutoFireWindow)
 		{
 			bHasFiredThisBeat = true;
 			ExecuteFire();
-			// 注意：自动模式不增加也不扣除耐力
 		}
 	}
 
-	// 体力消耗
-	if (bIsSprinting)
-	{
-		CurrentSP -= SprintConsumptionRate * DeltaTime;
-		if (CurrentSP <= 0.0f)
-		{
-			CurrentSP = 0.0f;
-			StopSprint();
-		}
-	}
-	else
-	{
-		CurrentSP += SPRegenRate * DeltaTime;
-		if (CurrentSP >= MaxSP)
-		{
-			CurrentSP = MaxSP;
-		}
-	}
-
-	// Broadcast SP update
-	if (GetWorld() && GetWorld()->GetGameInstance())
-	{
-		if (UDelegatesSubsystem* DelegatesSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>())
-		{
-			DelegatesSubsystem->CurrentSPDelegate.Broadcast(GetSPPercent());
-		}
-	}
-
-	// Check for nearby enemies (3 meters = 300 units)
-	bool bEnemyNearby = false;
+	// 更新体力系统
+	UpdateStamina(DeltaTime);
 	
-	TArray<AActor*> FoundEnemies;
-	UGameplayStatics::GetAllActorsOfClass(GetWorld(), AEnemyCharacter::StaticClass(), FoundEnemies);
-	
-	for (AActor* EnemyActor : FoundEnemies)
-	{
-		if (EnemyActor) 
-		{
-			float Distance = GetDistanceTo(EnemyActor);
-			if (Distance <= 300.0f)
-			{
-				bEnemyNearby = true;
-				break;
-			}
-		}
-	}
+	// 广播体力值
+	BroadcastSPUpdate();
 
-	if (AHeroController* PC = Cast<AHeroController>(GetController()))
-	{
-		PC->SetWarningUI(bEnemyNearby);
-	}
+	// 更新敌人接近警告
+	UpdateEnemyProximityWarning();
 }
 
 void AHero::Fire()
 {
 	bIsFireInputHeld = true;
 
-	// 如果是自动模式，长按逻辑由 Tick 处理，此处不需要执行单发判定
-	if (bIsAutoFireMode) return;
-
-	if (bHasFiredThisBeat) return;
-
-	// 只要在判定窗口内（Early 或 Late），点下确认开火
-	// Late window: [0, DelayTime]
-	// Early window: [TapTime - DelayTime, TapTime]
-	
-	if (CurrentTapTime <= DelayTime) // Late hit - fire now
+	// 自动模式下长按逻辑由Tick处理
+	if (bIsAutoFireMode)
 	{
+		return;
+	}
+
+	// 防止同一节拍重复射击
+	if (bHasFiredThisBeat)
+	{
+		return;
+	}
+
+	// 检查是否在判定窗口内
+	const bool bIsLateHit = CurrentBeatTime <= BeatTolerance;
+	const bool bIsEarlyHit = CurrentBeatTime >= BeatDuration - BeatTolerance;
+
+	if (bIsLateHit)
+	{
+		// Late Hit - 立即开火
 		bHasFiredThisBeat = true;
 		SequentialShotCount++;
-		GetWorldTimerManager().SetTimer(ResetShotCountTimer, this, &AHero::ResetShotCount, ShotCountResetTime, false);
+		GetWorldTimerManager().SetTimer(ComboResetTimerHandle, this, &AHero::ResetShotCount, ComboResetTime, false);
 		
-		// 卡点射击增加耐力
-		CurrentSP = FMath::Clamp(CurrentSP + 10.0f, 0.0f, MaxSP);
+		// 卡点奖励体力
+		CurrentSP = FMath::Clamp(CurrentSP + OnBeatSPGain, 0.0f, MaxSP);
 		
 		ExecuteFire();
 	}
-	else if (CurrentTapTime >= TapTime - DelayTime) // Early hit - wait until beat
+	else if (bIsEarlyHit)
 	{
+		// Early Hit - 延迟到节拍点开火
 		bHasFiredThisBeat = true;
 		SequentialShotCount++;
-		GetWorldTimerManager().SetTimer(ResetShotCountTimer, this, &AHero::ResetShotCount, ShotCountResetTime, false);
+		GetWorldTimerManager().SetTimer(ComboResetTimerHandle, this, &AHero::ResetShotCount, ComboResetTime, false);
 		
-		// 卡点射击增加耐力
-		CurrentSP = FMath::Clamp(CurrentSP + 10.0f, 0.0f, MaxSP);
-		
-		float TimeToBeat = TapTime - CurrentTapTime;
-		// 如果时间太短，直接开火，否则延迟开火
+		// 卡点奖励体力
+		CurrentSP = FMath::Clamp(CurrentSP + OnBeatSPGain, 0.0f, MaxSP);
+
+		const float TimeToBeat = BeatDuration - CurrentBeatTime;
 		if (TimeToBeat <= 0.01f)
 		{
 			ExecuteFire();
@@ -226,11 +215,11 @@ void AHero::Fire()
 	}
 	else
 	{
-		// MISS: 节奏不对
-		UE_LOG(LogTemp, Log, TEXT("MISS! Incorrect Rhythm. CurrentTime: %f"), CurrentTapTime);
+		// MISS - 节奏不对
+		UE_LOG(LogTemp, Log, TEXT("MISS! Incorrect Rhythm. CurrentBeatTime: %f"), CurrentBeatTime);
 		
-		// 未卡点射击扣除耐力
-		CurrentSP = FMath::Clamp(CurrentSP - 10.0f, 0.0f, MaxSP);
+		// 惩罚扣除体力
+		CurrentSP = FMath::Clamp(CurrentSP - OffBeatSPCost, 0.0f, MaxSP);
 		
 		ResetShotCount();
 	}
@@ -244,53 +233,57 @@ void AHero::StopFire()
 void AHero::ToggleFireMode()
 {
 	bIsAutoFireMode = !bIsAutoFireMode;
-	UE_LOG(LogTemp, Warning, TEXT("Fire Mode Switched: %s"), bIsAutoFireMode ? TEXT("AUTO") : TEXT("MANUAL"));
+	UE_LOG(LogTemp, Warning, TEXT("Fire Mode: %s"), bIsAutoFireMode ? TEXT("AUTO") : TEXT("MANUAL"));
 }
 
-void AHero::ChangebMask()
+void AHero::ChangeMaskState()
 {
-	bMask = !bMask;
-	// 调用蓝图事件接口
-	OnMaskStateChanged(bMask);
-	//UE_LOG(LogTemp, Warning, TEXT("ChangebMask called! New bMask value: %s"), bMask ? TEXT("True") : TEXT("False"));
+	bMaskActive = !bMaskActive;
+	OnMaskStateChanged(bMaskActive);
 }
 
 void AHero::SetMaxSpeed(float NewSpeed)
 {
-	GetCharacterMovement()->MaxWalkSpeed = NewSpeed;
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->MaxWalkSpeed = NewSpeed;
+	}
 }
 
 void AHero::StartSprint()
 {
-	if (CurrentSP > MaxSP / 2.0f)
+	// 需要超过50%体力才能开始冲刺
+	if (CurrentSP > MaxSP * 0.5f)
 	{
 		bIsSprinting = true;
-		SetMaxSpeed(600.0f);
+		SetMaxSpeed(HeroConstants::SprintSpeed);
 	}
 }
 
 void AHero::StopSprint()
 {
 	bIsSprinting = false;
-	SetMaxSpeed(300.0f);
+	SetMaxSpeed(HeroConstants::DefaultWalkSpeed);
 }
 
 void AHero::ExecuteFire()
 {
-	if (CurrentWeapon)
+	if (!CurrentWeapon)
 	{
-		CurrentWeapon->Fire(PlayerAttack, GetDamageMultiplier(), BalanceConstant);
-		
-		// 触发蓝图事件接口用于闪白
-		OnFireFlashTriggered();
+		return;
+	}
 
-		// 同时发送全局子系统广播
-		if (GetWorld() && GetWorld()->GetGameInstance())
+	CurrentWeapon->Fire(PlayerAttack, GetDamageMultiplier(), BalanceConstant);
+	
+	// 触发蓝图闪白事件
+	OnFireFlashTriggered();
+
+	// 全局广播开火事件
+	if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
+	{
+		if (UDelegatesSubsystem* DS = GI->GetSubsystem<UDelegatesSubsystem>())
 		{
-			if (UDelegatesSubsystem* DS = GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>())
-			{
-				DS->OnFireFlashDelegate.Broadcast();
-			}
+			DS->OnFireFlashDelegate.Broadcast();
 		}
 	}
 }
@@ -298,11 +291,12 @@ void AHero::ExecuteFire()
 void AHero::ResetShotCount()
 {
 	SequentialShotCount = 0;
-	UE_LOG(LogTemp, Log, TEXT("Shot Count Reset"));
+	UE_LOG(LogTemp, Log, TEXT("Combo Reset"));
 }
 
 float AHero::GetDamageMultiplier() const
 {
+	// 连击伤害倍率表
 	if (SequentialShotCount >= 40) return 2.0f;
 	if (SequentialShotCount >= 20) return 1.4f;
 	if (SequentialShotCount >= 10) return 1.2f;
@@ -310,15 +304,70 @@ float AHero::GetDamageMultiplier() const
 	return 1.0f;
 }
 
+void AHero::UpdateStamina(float DeltaTime)
+{
+	if (bIsSprinting)
+	{
+		CurrentSP -= SprintConsumptionRate * DeltaTime;
+		if (CurrentSP <= 0.0f)
+		{
+			CurrentSP = 0.0f;
+			StopSprint();
+		}
+	}
+	else
+	{
+		CurrentSP = FMath::Min(CurrentSP + SPRegenRate * DeltaTime, MaxSP);
+	}
+}
+
+void AHero::BroadcastSPUpdate()
+{
+	if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
+	{
+		if (UDelegatesSubsystem* DS = GI->GetSubsystem<UDelegatesSubsystem>())
+		{
+			DS->CurrentSPDelegate.Broadcast(GetSPPercent());
+		}
+	}
+}
+
+void AHero::UpdateEnemyProximityWarning()
+{
+	AHeroController* PC = Cast<AHeroController>(GetController());
+	if (!PC)
+	{
+		return;
+	}
+
+	// 检测3米范围内是否有敌人
+	bool bEnemyNearby = false;
+	
+	TArray<AActor*> FoundEnemies;
+	UGameplayStatics::GetAllActorsOfClass(GetWorld(), AEnemyCharacter::StaticClass(), FoundEnemies);
+	
+	for (const AActor* EnemyActor : FoundEnemies)
+	{
+		if (IsValid(EnemyActor) && 
+			GetDistanceTo(EnemyActor) <= HeroConstants::EnemyProximityWarningDistance)
+		{
+			bEnemyNearby = true;
+			break;
+		}
+	}
+
+	PC->SetWarningUI(bEnemyNearby);
+}
+
 void AHero::HandleHealthChanged(float CurrentHealth)
 {
-	if (UDelegatesSubsystem* DelegatesSubsystem = GetWorld()->GetGameInstance()->GetSubsystem<UDelegatesSubsystem>())
+	if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
 	{
-		// Assuming MaxHealth is 100 or getting it from component for percentage
-		float MaxHP = 100.0f; 
-		if (HealthComponent) MaxHP = HealthComponent->GetMaxHealth();
-		
-		DelegatesSubsystem->CurrentHealthDelegate.Broadcast(CurrentHealth / MaxHP);
+		if (UDelegatesSubsystem* DS = GI->GetSubsystem<UDelegatesSubsystem>())
+		{
+			const float MaxHP = HealthComponent ? HealthComponent->GetMaxHealth() : 100.0f;
+			DS->CurrentHealthDelegate.Broadcast(CurrentHealth / MaxHP);
+		}
 	}
 }
 
@@ -332,45 +381,49 @@ void AHero::HealToFull()
 
 void AHero::Death()
 {
-	// Play death effects from base class (but we don't want to Destroy yet if we want to wait)
-	// Actually, let's just do what CharacterBase does but delay the UI.
-	
-	// If we call Super::Death(), it calls Destroy().
-	// Let's copy the effects from base class but skip Destroy() for now, or just let it Destroy and use the Controller's timer.
-
 	AHeroController* PC = Cast<AHeroController>(GetController());
-	
-	// Play sounds/particles (copied logic from base or just call a modified Super)
-	// Since I shouldn't change CharacterBase, I'll just override and handle it here.
 
+	// 播放死亡特效
 	if (DeathParticle)
 	{
-		UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), DeathParticle, GetActorLocation(), GetActorRotation(), FVector(1.0f / 9.0f));
+		UNiagaraFunctionLibrary::SpawnSystemAtLocation(
+			GetWorld(), DeathParticle, GetActorLocation(), GetActorRotation(), FVector(1.0f / 9.0f));
 	}
+	
 	if (DeathSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, DeathSound, GetActorLocation());
 	}
 
+	// 延迟显示结算UI
 	if (PC)
 	{
 		FTimerHandle TimerHandle;
 		GetWorldTimerManager().SetTimer(TimerHandle, PC, &AHeroController::ShowSettlementUI, 1.0f, false);
 	}
 
-	// Disable input and movement instead of immediate Destroy
+	// 禁用输入和移动
 	DetachFromControllerPendingDestroy();
-	GetCharacterMovement()->DisableMovement();
-	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	
-	// We can destroy the actor after a longer delay if needed, or just leave it.
-	SetLifeSpan(1.5f); 
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->DisableMovement();
+	}
+	
+	if (USkeletalMeshComponent* MeshComp = GetMesh())
+	{
+		MeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+
+	SetLifeSpan(1.5f);
 }
 
-float AHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
+float AHero::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, 
+	AController* EventInstigator, AActor* DamageCauser)
 {
-	float ActualDamage = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
+	const float ActualDamage = Super::TakeDamage(DamageAmount, DamageEvent, EventInstigator, DamageCauser);
 	
+	// 受伤时显示受伤UI
 	if (ActualDamage > 0.0f)
 	{
 		if (AHeroController* PC = Cast<AHeroController>(GetController()))

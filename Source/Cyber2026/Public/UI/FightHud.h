@@ -1,4 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+// Copyright 2026 Cyber2026 Project. All Rights Reserved.
 
 #pragma once
 
@@ -6,27 +6,39 @@
 #include "Blueprint/UserWidget.h"
 #include "FightHud.generated.h"
 
+class UProgressBar;
+
 /**
+ * UFightHud - 战斗界面HUD
  * 
+ * 显示玩家的生命值和体力值进度条。
+ * 通过订阅DelegatesSubsystem的事件自动更新。
  */
 UCLASS()
 class CYBER2026_API UFightHud : public UUserWidget
 {
 	GENERATED_BODY()
-	
+
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
+
+	// ==================== UI绑定 ====================
 	
+	/** 生命值进度条 */
 	UPROPERTY(meta = (BindWidget))
-	class UProgressBar* HealthBar;
-	
+	TObjectPtr<UProgressBar> HealthBar;
+
+	/** 体力值进度条 */
 	UPROPERTY(meta = (BindWidget))
-	UProgressBar* SPBar;
+	TObjectPtr<UProgressBar> SPBar;
 
 private:
+	/** 更新生命值进度条 */
 	UFUNCTION()
-	void UpdateHealthBar(float HealthPercent);
+	void OnHealthPercentChanged(float HealthPercent);
 
+	/** 更新体力值进度条 */
 	UFUNCTION()
-	void UpdateSPBar(float SPPercent);
+	void OnSPPercentChanged(float SPPercent);
 };
